@@ -50,8 +50,9 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--sunk)}
 .seg button{border:0;background:transparent;padding:9px 18px;cursor:pointer;font-weight:600;color:var(--muted)}
 .seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.cible{display:flex;align-items:center;gap:6px;font-weight:600;white-space:nowrap}
 .sumhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .tile{background:var(--sunk);border-radius:10px;padding:10px 12px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
 .tile .lab{font-size:13px;color:var(--muted);font-weight:600}
 .tile .val{font-family:var(--display);font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:anywhere}
@@ -131,7 +132,6 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
 .dialog{background:var(--surface);border-radius:12px;padding:20px;width:100%;max-width:560px;display:flex;flex-direction:column;gap:14px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .field input,.field select{width:100%}
-@media (max-width:1100px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:860px){.cols{grid-template-columns:minmax(0,1fr)} .tiles{grid-template-columns:repeat(2,minmax(0,1fr))} .form{grid-template-columns:repeat(2,minmax(0,1fr))} .form .wide{grid-column:1/-1}}
 @media (max-width:600px){
   .wrap{padding:12px;gap:12px} .card{padding:12px} h1{font-size:24px;flex:1 1 100%}
@@ -158,8 +158,7 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
     <h1>Déboursé Enedis</h1>
     <select id="selChantier" aria-label="Chantier"></select>
     <button class="btn" id="btnNew" type="button">+ Nouveau chantier</button>
-    <button class="btn primary" id="btnDevis" type="button">Exporter le devis</button>
-    <button class="btn" id="btnExport" type="button">Exporter le suivi Excel</button>
+    <button class="btn primary" id="btnDevis" type="button">Exporter</button>
     <button class="btn" id="btnSettings" type="button">Réglages</button>
     <span class="note" id="saveState" aria-live="polite"></span>
   </header>
@@ -172,17 +171,23 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
         <button type="button" id="modeReel" aria-pressed="false">Réalisé</button>
       </div>
       <p class="note" id="modeHelp"></p>
+      <label class="cible" for="inMarge">Ma marge visée <input type="text" inputmode="decimal" id="inMarge" class="qty sm"> %</label>
     </div>
     <div class="tiles">
       <div class="tile"><div class="lab">À facturer</div><div class="val" id="tRec">0 €</div></div>
       <div class="tile"><div class="lab">Coût du chantier</div><div class="val" id="tCout">0 €</div></div>
-      <div class="tile"><div class="lab" id="lBrute">Marge brute (sans FG)</div><div class="val" id="tBrute">0 €</div></div>
       <div class="tile"><div class="lab" id="lFg">Frais généraux</div><div class="val" id="tFg">0 €</div></div>
       <div class="tile result" id="tileRes"><div class="lab">Résultat net (après FG)</div><div class="val" id="tRes">0 €</div></div>
       <div class="tile result" id="tileMarge"><div class="lab" id="lMarge">Marge nette</div><div class="val" id="tMarge">—</div></div>
     </div>
     <div class="verdict" id="verdict"></div>
     <p class="note" id="compare"></p>
+    <div class="row" id="copyRow" hidden>
+      <button class="btn" type="button" id="btnCopy">Copier le prévu vers le réalisé</button>
+      <span class="note" id="copyAsk" hidden></span>
+      <button class="btn small danger" type="button" id="btnCopyYes" hidden>Oui, remplacer</button>
+      <button class="btn small" type="button" id="btnCopyNo" hidden>Annuler</button>
+    </div>
   </section>
 
   <div class="cols" id="cols">
@@ -239,7 +244,7 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
     <div class="grid2">
       <div class="field"><label for="sClasse">Classe d'environnement S1500</label><select id="sClasse"><option>E1</option><option>E2</option><option>E3</option><option>E4</option><option>E5</option></select></div>
       <div class="field"><label for="sFg">Frais généraux (% de la recette)</label><input type="text" id="sFg" inputmode="decimal"></div>
-      <div class="field"><label for="sMarge">Marge cible (% de la recette)</label><input type="text" id="sMarge" inputmode="decimal"></div>
+      <div class="field"><label for="sMarge">Marge visée (% de la recette)</label><input type="text" id="sMarge" inputmode="decimal"></div>
     </div>
     <h2 style="font-size:19px">Prix du point par série (€)</h2>
     <div class="grid2" id="sPoints"></div>
@@ -271,9 +276,10 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
 
 <div class="overlay" id="ovDevis" role="dialog" aria-modal="true" aria-labelledby="hDevis">
   <div class="dialog" style="max-width:520px">
-    <h2 id="hDevis">Quel devis exporter ?</h2>
+    <h2 id="hDevis">Que veux-tu exporter ?</h2>
     <button class="btn primary" type="button" id="btnDevisFull" style="text-align:left">Devis avec les montants<br><span style="font-weight:400;font-size:14px">Points, prix du point, prix unitaires, total HT, TVA et TTC.</span></button>
-    <button class="btn" type="button" id="btnDevisPts" style="text-align:left">Devis en points uniquement<br><span style="font-weight:400;font-size:14px">Articles et quantités, sans montant ni prix du point. Seul le nombre total de points apparaît.</span></button>
+    <button class="btn" type="button" id="btnDevisPts" style="text-align:left">Devis en points uniquement<br><span style="font-weight:400;font-size:14px">Quantité, points de chaque article et total de points. Aucun montant en euros ni prix du point.</span></button>
+    <button class="btn" type="button" id="btnExport" style="text-align:left">Suivi du chantier (Excel)<br><span style="font-weight:400;font-size:14px">Synthèse prévu / réalisé, articles à facturer et coûts, pour ton usage interne.</span></button>
     <div class="row" style="justify-content:flex-end"><button class="btn small" type="button" id="btnDevisCancel">Annuler</button></div>
   </div>
 </div>
@@ -401,7 +407,10 @@ function totals(m){
 /* ---------- sauvegarde ---------- */
 var saving=false, pending={}, timer=null;
 function setState(t){$("saveState").textContent=t;}
-function queue(kind){ if(!canSave){return;} pending[kind]=true; setState("Enregistrement…"); clearTimeout(timer); timer=setTimeout(flush,700); }
+function queue(kind){ if(!canSave){return;} pending[kind]=true; setState("Enregistrement…"); clearTimeout(timer); timer=setTimeout(flush,400); }
+function flushNow(){if(Object.keys(pending).length){clearTimeout(timer); flush();}}
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="hidden")flushNow();});
+window.addEventListener("pagehide",flushNow);
 function flush(){
   if(saving){timer=setTimeout(flush,400);return;}
   var kinds=Object.keys(pending); if(!kinds.length)return; pending={}; saving=true;
@@ -426,8 +435,8 @@ function renderSummary(){
   var t=totals(mode), tp=totals("prev"), tr=totals("reel");
   $("modePrev").setAttribute("aria-pressed",mode==="prev"); $("modeReel").setAttribute("aria-pressed",mode==="reel");
   $("modeHelp").textContent=mode==="prev"?"Avant le chantier : ce que je pense facturer et dépenser.":"Pendant le chantier : ce qui est fait et dépensé, jour après jour.";
-  $("tRec").textContent=fEur0.format(t.rec); $("tCout").textContent=fEur0.format(t.cout); $("tFg").textContent=fEur0.format(t.fg); $("tBrute").textContent=fEur0.format(t.rec-t.cout); $("lBrute").textContent="Marge brute (sans FG)"+(t.rec>0?" · "+pct((t.rec-t.cout)/t.rec):""); $("tRes").textContent=fEur0.format(t.res);
-  $("lFg").textContent="Frais généraux ("+pct(cur.fg)+")"; $("lMarge").textContent="Marge nette (cible "+pct(cur.marge)+")";
+  $("tRec").textContent=fEur0.format(t.rec); $("tCout").textContent=fEur0.format(t.cout); $("tFg").textContent=fEur0.format(t.fg); $("tRes").textContent=fEur0.format(t.res);
+  $("lFg").textContent="Frais généraux ("+pct(cur.fg)+")"; $("lMarge").textContent="Marge nette (visée "+pct(cur.marge)+")"; if(document.activeElement!==$("inMarge"))$("inMarge").value=String(Math.round(cur.marge*1000)/10).replace(".",",");
   $("tMarge").textContent=t.marge==null?"—":pct(t.marge);
   var ok=t.marge!=null&&t.marge>=cur.marge, cls=t.marge==null?"":(ok?" good":" bad");
   $("tileRes").className="tile result"+cls; $("tileMarge").className="tile result"+cls;
@@ -440,6 +449,7 @@ function renderSummary(){
     cmp="Prévu : à facturer "+fEur0.format(tp.rec)+", coût "+fEur0.format(tp.cout)+". Réalisé : à facturer "+fEur0.format(tr.rec)+(tp.rec>0?" ("+Math.round(tr.rec/tp.rec*100)+" % du prévu)":"")+", coût "+fEur0.format(tr.cout)+(tp.cout>0?" ("+Math.round(tr.cout/tp.cout*100)+" % du budget)":"")+".";
   }
   $("compare").textContent=cmp;
+  $("copyRow").hidden=!(mode==="reel"&&(cur.prev.rec.length||cur.prev.cout.length)); if(mode!=="reel")copyAsk(false);
 }
 function renderChips(){
   var h='<button type="button" class="chip" data-s="-1" aria-pressed="'+(serie===-1)+'">Toutes</button>';
@@ -519,6 +529,13 @@ function formLabels(){
   $("lQte").textContent=dj?"Nombre de jours":((mode==="prev"?"Quantité par jour":"Quantité")+(it&&it.u?" ("+it.u+")":""));
   $("lPu").textContent=dj?"Prix par jour €":"Prix unitaire €";
 }
+function copyAsk(on){$("copyAsk").hidden=!on; $("btnCopyYes").hidden=!on; $("btnCopyNo").hidden=!on; $("btnCopy").hidden=on;}
+function copyPrev(){
+  var d=$("dateRec").value||today();
+  cur.reel.rec=cur.prev.rec.map(function(l){var n=JSON.parse(JSON.stringify(l)); n.d=d; return n;});
+  cur.reel.cout=cur.prev.cout.map(function(l){var q=Math.round(num(l.q)*num(l.j==null?1:l.j)*100)/100; return {n:l.n,cat:l.cat,u:l.u,q:q,pu:num(l.pu),d:d};});
+  copyAsk(false); changed(); setState("Prévu copié dans le réalisé");
+}
 var big=null;
 function setBig(which){
   big=(big===which)?null:which; var c=$("cols"); c.className="cols"+(big?" big big-"+big:"");
@@ -576,11 +593,15 @@ function wire(){
     $("cNom").value=""; $("cQte").value=""; $("cPu").value=""; $("cJours").value="1"; changed(); formLabels(); $("cNom").focus();
   };
   $("btnSettings").onclick=openSettings;
+  $("btnCopy").onclick=function(){var n=cur.reel.rec.length+cur.reel.cout.length; if(!n){copyPrev();return;} $("copyAsk").textContent="Le réalisé contient déjà "+n+" ligne"+(n>1?"s":"")+" : elles seront remplacées par le prévu. Continuer ?"; copyAsk(true);};
+  $("btnCopyYes").onclick=copyPrev; $("btnCopyNo").onclick=function(){copyAsk(false);};
+  $("inMarge").onchange=function(){var m=num($("inMarge").value)/100; if(m>=0&&m+cur.fg<1){cur.marge=m; showBanner(""); changed();} else{showBanner("Marge visée impossible : avec "+pct(cur.fg)+" de frais généraux, elle doit rester sous "+pct(1-cur.fg)+"."); $("inMarge").value=String(Math.round(cur.marge*1000)/10).replace(".",",");}};
+  $("inMarge").onkeydown=function(e){if(e.key==="Enter")$("inMarge").blur();};
   $("cols").addEventListener("click",function(e){var b=e.target.closest("[data-focus]"); if(!b)return;
     if(b.classList.contains("swap")){big=null; setBig(b.dataset.focus);} else setBig(b.dataset.focus);
     var sec=$(big==="cout"?"secCout":big==="rec"?"secRec":b.dataset.focus==="cout"?"secCout":"secRec"); if(sec.scrollIntoView)sec.scrollIntoView({block:"start",behavior:"smooth"});});
   try{var g=localStorage.getItem("debourse-grand"); if(g==="rec"||g==="cout")setBig(g);}catch(e){}
-  $("btnExport").onclick=exportExcel; $("btnDevis").onclick=openDevisChoice;
+  $("btnExport").onclick=function(){closeDevisChoice(); exportExcel();}; $("btnDevis").onclick=openDevisChoice;
   $("btnDevisFull").onclick=function(){closeDevisChoice(); exportDevis(false);}; $("btnDevisPts").onclick=function(){closeDevisChoice(); exportDevis(true);};
   $("btnDevisCancel").onclick=closeDevisChoice; $("ovDevis").onclick=function(e){if(e.target===$("ovDevis"))closeDevisChoice();};
   $("btnCloseSet").onclick=closeSettings;
@@ -786,9 +807,9 @@ function exportExcel(){
   [["Chantier",cur.nom],["N° DB / affaire",cur.db||""],["Interlocuteur",cur.inter||""],["Classe S1500",cur.classe],["Frais généraux",cur.fg],["Marge cible",cur.marge],["Exporté le",frDate(today())]].forEach(function(p,i){
     var a=ws.getCell(3+i,1), b=ws.getCell(3+i,2); a.value=p[0]; a.font=xFont({bold:true}); a.fill=xFill("FFD6E4F0"); a.border=XBORD; b.value=p[1]; b.font=xFont(); b.border=XBORD; b.alignment={horizontal:"left"}; if(typeof p[1]==="number")b.numFmt="0.0%";});
   var h=11; [30,18,18,26].forEach(function(w,i){ws.getColumn(i+1).width=w;}); xHead(ws,h,["Poste","Prévu","Réalisé","Écart réalisé − prévu"]);
-  [["À facturer",tp.rec,tr.rec],["Coût du chantier",tp.cout,tr.cout],["Marge brute (sans FG)",tp.rec-tp.cout,tr.rec-tr.cout],["Frais généraux",tp.fg,tr.fg],["Résultat net (après FG)",tp.res,tr.res]].forEach(function(v,i){
-    xRow(ws,h+1+i,[v[0],r2(v[1]),r2(v[2]),r2(v[2]-v[1])],[null,XEUR,XEUR,XEUR],{bold:i===4,fill:i===4?"FFD6E4F0":(i%2?"FFF4F6F8":null)});});
-  xRow(ws,h+6,["Marge nette (part de l'à facturer)",tp.marge==null?"":tp.marge,tr.marge==null?"":tr.marge,""],[null,"0.0%","0.0%",null],{bold:true});
+  [["À facturer",tp.rec,tr.rec],["Coût du chantier",tp.cout,tr.cout],["Frais généraux",tp.fg,tr.fg],["Résultat net (après FG)",tp.res,tr.res]].forEach(function(v,i){
+    xRow(ws,h+1+i,[v[0],r2(v[1]),r2(v[2]),r2(v[2]-v[1])],[null,XEUR,XEUR,XEUR],{bold:i===3,fill:i===3?"FFD6E4F0":(i%2?"FFF4F6F8":null)});});
+  xRow(ws,h+5,["Marge nette (part de l'à facturer)",tp.marge==null?"":tp.marge,tr.marge==null?"":tr.marge,""],[null,"0.0%","0.0%",null],{bold:true});
   function recSheet(name,m,color){
     var w=wb.addWorksheet(name,{properties:{tabColor:{argb:color}}}), d=m==="reel";
     var labels=(d?["Date"]:[]).concat(["Code article","Série","Désignation","Unité","Points / unité","Prix unitaire HT","Quantité","Montant HT"]);
@@ -812,7 +833,7 @@ function exportDevis(ptsOnly){
   if(typeof ExcelJS==="undefined"){showBanner("L'export Excel n'a pas pu se charger. Recharge la page et réessaie.");return;}
   var data=recData("prev");
   if(!data.length){showBanner("Le devis reprend les articles saisis en mode Prévu, dans la colonne À facturer. Ajoute au moins un article."); return;}
-  if(!(config.ent&&config.ent.nom)){openSettings(); $("setHint").hidden=false; $("setHint").textContent="Indique le nom de ton entreprise (et le N° DB, l'interlocuteur) pour qu'ils apparaissent sur le devis, enregistre, puis clique de nouveau sur Exporter le devis."; $("sEnt").focus(); return;}
+  if(!(config.ent&&config.ent.nom)){openSettings(); $("setHint").hidden=false; $("setHint").textContent="Indique le nom de ton entreprise (et le N° DB, l'interlocuteur) pour qu'ils apparaissent sur le devis, enregistre, puis clique de nouveau sur Exporter."; $("sEnt").focus(); return;}
   showBanner("");
   var wb=new ExcelJS.Workbook(), ws=wb.addWorksheet("Devis",{properties:{tabColor:{argb:"FF1F3864"}}});
   if(ptsOnly){exportDevisPoints(wb,ws,data); return;}
@@ -862,27 +883,26 @@ function devisHead(ws,data,last){
   return 4+info.length+1;
 }
 function exportDevisPoints(wb,ws,data){
-  [16,78,10,16].forEach(function(w,i){ws.getColumn(i+1).width=w;});
-  var r=devisHead(ws,data,4), head=r, fm=[null,null,null,"#,##0.00"], total=0, euros=0;
-  xHead(ws,r,["Code article","Désignation","Unité","Quantité"]); r++;
+  [16,64,9,12,13,15].forEach(function(w,i){ws.getColumn(i+1).width=w;});
+  var r=devisHead(ws,data,6), head=r, fm=[null,null,null,"#,##0.00","#,##0.00","#,##0.00"], total=0, euros=0, subs=[];
+  xHead(ws,r,["Code article","Désignation","Unité","Quantité","Points / unité","Total points"]); r++;
   DATA.series.forEach(function(sn,si){
     var grp=data.filter(function(x){return x.a&&x.a.s===si;}); if(!grp.length)return;
-    ws.mergeCells(r,1,r,4); var g=ws.getCell(r,1); g.value="Série "+sn; g.font=xFont({bold:true,color:{argb:"FF1F3864"}}); g.fill=xFill("FFD6E4F0"); g.border=XBORD; r++;
-    var st=0;
-    grp.forEach(function(x,k){var pts=x.inf.pts!=null; if(pts)st+=num(x.l.q)*x.inf.pts; else euros++;
-      xRow(ws,r,[x.inf.code||"",x.a.d+(pts?"":" (article hors points)"),x.a.u,num(x.l.q)],fm,{fill:k%2?"FFF4F6F8":null,center:[0,2]}); r++;});
-    xRow(ws,r,["","Sous-total "+sn.split(" ")[0]+" (points)","",r2(st)],fm,{bold:true}); total+=st; r++;
+    ws.mergeCells(r,1,r,6); var g=ws.getCell(r,1); g.value="Série "+sn; g.font=xFont({bold:true,color:{argb:"FF1F3864"}}); g.fill=xFill("FFD6E4F0"); g.border=XBORD; r++;
+    var st=0, first=r;
+    grp.forEach(function(x,k){var pts=x.inf.pts!=null, lp=pts?num(x.l.q)*x.inf.pts:0; if(pts)st+=lp; else euros++;
+      xRow(ws,r,[x.inf.code||"",x.a.d+(pts?"":" (article hors points)"),x.a.u,num(x.l.q),pts?x.inf.pts:"",pts?{formula:"D"+r+"*E"+r,result:r2(lp)}:""],fm,{fill:k%2?"FFF4F6F8":null,center:[0,2]}); r++;});
+    xRow(ws,r,["","Sous-total "+sn.split(" ")[0]+" (points)","","","",{formula:"SUM(F"+first+":F"+(r-1)+")",result:r2(st)}],fm,{bold:true}); subs.push("F"+r); total+=st; r++;
   });
-  r++; var a=ws.getCell(r,2), b=ws.getCell(r,4); ws.mergeCells(r,2,r,3);
+  r++; var a=ws.getCell(r,2), b=ws.getCell(r,6); ws.mergeCells(r,2,r,5);
   a.value="NOMBRE TOTAL DE POINTS"; a.font=xFont({bold:true,size:12}); a.alignment={horizontal:"right",vertical:"middle"}; a.fill=xFill("FFD6E4F0"); a.border=XBORD;
-  b.value=r2(total); b.numFmt="#,##0.00"; b.font=xFont({bold:true,size:12}); b.fill=xFill("FFD6E4F0"); b.border=XBORD; ws.getRow(r).height=22;
-  r+=2; ws.mergeCells(r,1,r,4); ws.getCell(r,1).value="Devis exprimé en points des séries de prix Enedis."+(euros?" Les articles marqués « hors points » sont payés en euros au bordereau et ne sont pas comptés dans le total.":""); ws.getCell(r,1).font=xFont({italic:true,color:{argb:"FF595959"},size:9}); ws.getCell(r,1).alignment={wrapText:true}; if(euros)ws.getRow(r).height=26;
-  r+=2; ws.getCell(r,1).value="Pour "+config.ent.nom+" :"; ws.getCell(r,1).font=xFont({bold:true}); ws.getCell(r,3).value="Bon pour accord, Enedis :"; ws.getCell(r,3).font=xFont({bold:true});
+  b.value={formula:subs.join("+"),result:r2(total)}; b.numFmt="#,##0.00"; b.font=xFont({bold:true,size:12}); b.fill=xFill("FFD6E4F0"); b.border=XBORD; ws.getRow(r).height=22;
+  r+=2; ws.mergeCells(r,1,r,6); ws.getCell(r,1).value="Devis exprimé en points des séries de prix Enedis."+(euros?" Les articles marqués « hors points » sont payés en euros au bordereau et ne sont pas comptés dans le total.":""); ws.getCell(r,1).font=xFont({italic:true,color:{argb:"FF595959"},size:9}); ws.getCell(r,1).alignment={wrapText:true}; if(euros)ws.getRow(r).height=26;
+  r+=2; ws.getCell(r,1).value="Pour "+config.ent.nom+" :"; ws.getCell(r,1).font=xFont({bold:true}); ws.getCell(r,4).value="Bon pour accord, Enedis :"; ws.getCell(r,4).font=xFont({bold:true});
   ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.4,right:0.4,top:0.5,bottom:0.5,header:0.2,footer:0.2}}; ws.pageSetup.printTitlesRow=head+":"+head;
   xSave(wb,"Devis_points_"+(cur.db?cur.db.replace(/[^A-Za-z0-9_-]/g,"-")+"_":"")+fileBase()+"_"+today()+".xlsx","Devis en points exporté");
 }
 function openDevisChoice(){
-  if(!recData("prev").length){showBanner("Le devis reprend les articles saisis en mode Prévu, dans la colonne À facturer. Ajoute au moins un article."); return;}
   $("ovDevis").classList.add("open"); $("btnDevisFull").focus();
 }
 function closeDevisChoice(){$("ovDevis").classList.remove("open");}
