@@ -113,6 +113,8 @@ h3.fam{font-family:var(--display);font-size:18px;margin:14px 0 6px}
 .grid.pick td{padding:4px}
 .cellbtn.on{background:var(--good-soft);border-color:var(--good);color:var(--good);outline:2px solid var(--good)}
 .coupes{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--sunk)}
+.coupesfold{display:flex;flex-direction:column;gap:8px}
+.coupes.folded .coupesfold{display:none}
 .coupes .grid{background:var(--surface)}
 .coupes .grid .rowh{min-width:104px}
 .coupes .grid.pick th,.coupes .grid.pick td{padding:3px}
@@ -220,7 +222,8 @@ h3.fam{font-family:var(--display);font-size:18px;margin:14px 0 6px}
         <input type="date" id="dateRec">
       </div>
       <div class="coupes" id="coupesBox">
-        <div class="sechead"><h3 class="fam" style="margin:0">Coupes types (S1500) : touche la case concernée</h3></div>
+        <div class="sechead"><h3 class="fam" style="margin:0" id="coupesTitle">Coupes types (S1500) : touche la case concernée</h3><button type="button" class="btn small" id="btnCoupesFold" aria-expanded="true" aria-controls="coupesFold">Réduire</button></div>
+        <div id="coupesFold" class="coupesfold">
         <div class="chips" id="coupeTabs"></div>
         <div id="coupesInline"></div>
         <form class="coupebar" id="coupeBar" hidden autocomplete="off">
@@ -231,6 +234,7 @@ h3.fam{font-family:var(--display);font-size:18px;margin:14px 0 6px}
           <button class="btn primary" type="submit">Ajouter</button>
           <span class="meta" id="cbOut" aria-live="polite"></span>
         </form>
+        </div>
       </div>
       <h3 class="fam" style="margin:4px 0 0">Autres articles : recherche</h3>
       <input type="text" id="search" placeholder="Chercher un article : code ou mot (ex. 5032176, tranchée, jonction)" autocomplete="off" aria-label="Chercher un article Enedis">
@@ -644,6 +648,8 @@ function wire(){
   $("ovSettings").onclick=function(e){if(e.target===$("ovSettings"))closeSettings();};
   document.addEventListener("keydown",function(e){if(e.key!=="Escape")return; if($("ovCalc").classList.contains("open")){closeCalc();return;} if($("ovDevis").classList.contains("open")){closeDevisChoice();return;} if($("ovInfo").classList.contains("open"))closeInfo(); else if($("ovSettings").classList.contains("open"))closeSettings();});
   $("cbNc").innerHTML=[1,2,3,4,5,6,7,8,9,10,11,12].map(function(n){return "<option>"+n+"</option>";}).join(""); $("cbNn").innerHTML="<option>1</option><option>2</option><option>3</option>";
+  $("btnCoupesFold").onclick=function(){foldCoupes(!$("coupesBox").classList.contains("folded"));};
+  try{if(localStorage.getItem("debourse-coupes")==="0")foldCoupes(true);}catch(e){}
   $("coupeTabs").onclick=function(e){var b=e.target.closest("[data-ct]"); if(!b)return; coupeTab=b.dataset.ct; renderCoupes();};
   $("coupesInline").onclick=function(e){var b=e.target.closest("[data-coupe]"); if(!b)return; coupeSel=b.dataset.coupe; renderCoupes(); $("cbLg").focus();};
   $("coupeBar").oninput=coupeOut; $("coupeBar").onchange=coupeOut; $("coupeBar").onsubmit=function(e){e.preventDefault(); coupeAdd();};
@@ -748,6 +754,11 @@ function coupeBtn(code){
   return '<button type="button" class="cellbtn" data-coupe="'+esc(k)+'"><b>'+esc(code)+'</b><span>'+fEur.format(inf.pu)+' / m</span></button>';
 }
 var coupeTab="CH", coupeSel=null;
+function foldCoupes(on){
+  $("coupesBox").classList.toggle("folded",on); $("btnCoupesFold").textContent=on?"Afficher le tableau":"Réduire"; $("btnCoupesFold").setAttribute("aria-expanded",!on);
+  $("coupesTitle").textContent=on?"Coupes types (S1500)":"Coupes types (S1500) : touche la case concernée";
+  try{localStorage.setItem("debourse-coupes",on?"0":"1");}catch(e){}
+}
 var COUPETABS=[["CH","Chaussée"],["TR","Trottoir"],["TA","Accotement, terrain vierge"],["P","Réfection non faite par le titulaire"]];
 function coupeCards(list){return '<div class="cellrow">'+list.map(function(x){return '<div class="cellcard">'+coupeBtn(x[0])+'<span class="meta">'+esc(x[1])+'</span></div>';}).join("")+"</div>";}
 function renderCoupes(){
