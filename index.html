@@ -111,6 +111,16 @@ h3.fam{font-family:var(--display);font-size:18px;margin:14px 0 6px}
 .cellbtn b{font-size:15px}.cellbtn span{font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .cellbtn:hover,.cellbtn:focus-visible{background:var(--accent);color:var(--accent-ink)}.cellbtn:hover span,.cellbtn:focus-visible span{color:var(--accent-ink)}
 .grid.pick td{padding:4px}
+.cellbtn.on{background:var(--good-soft);border-color:var(--good);color:var(--good);outline:2px solid var(--good)}
+.coupes{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--sunk)}
+.coupes .grid{background:var(--surface)}
+.coupes .grid .rowh{min-width:104px}
+.coupes .grid.pick th,.coupes .grid.pick td{padding:3px}
+.coupes .cellbtn{min-width:56px;padding:6px 2px}
+.coupes .cellbtn span{font-size:11px}
+.coupebar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;background:var(--good-soft);border:1px solid var(--good);border-radius:10px;padding:8px 10px}
+.coupebar label{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+.coupebar select{padding:8px 6px}
 .cellrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
 .cellcard{display:flex;flex-direction:column;gap:4px}
 .sketch svg{width:100%;height:auto;display:block;font-family:var(--body)}
@@ -156,7 +166,12 @@ h3.fam{font-family:var(--display);font-size:18px;margin:14px 0 6px}
   .overlay{padding:10px} .dialog{padding:14px}
   .grid2{grid-template-columns:minmax(0,1fr)}
   .facts{grid-template-columns:minmax(0,1fr)} .facts dt{margin-top:4px}
+  .grid.pick{font-size:12px} .grid.pick th,.grid.pick td{padding:3px}
+  .grid.pick .rowh{min-width:86px;padding-left:4px} .grid.pick .rowh.sub{padding-left:6px}
+  .grid.pick .cellbtn{min-width:42px;padding:9px 2px} .grid.pick .cellbtn span{display:none} .grid.pick .cellbtn b{font-size:14px}
 }
+@media (max-width:1150px){.coupes .cellbtn{min-width:44px;padding:8px 2px}.coupes .cellbtn span{display:none}}
+@media (max-width:600px){.coupes{padding:6px}.coupes .grid .rowh,.coupes .grid thead th:first-child{min-width:60px;overflow-wrap:anywhere;hyphens:auto}.coupes .grid.pick th,.coupes .grid.pick td{padding:2px}.coupes .cellbtn{min-width:40px}.coupes .grid.pick{font-size:11.5px}}
 </style>
 </head>
 <body>
@@ -204,8 +219,21 @@ h3.fam{font-family:var(--display);font-size:18px;margin:14px 0 6px}
         <label for="dateRec" class="note">Date des travaux</label>
         <input type="date" id="dateRec">
       </div>
+      <div class="coupes" id="coupesBox">
+        <div class="sechead"><h3 class="fam" style="margin:0">Coupes types (S1500) : touche la case concernée</h3></div>
+        <div class="chips" id="coupeTabs"></div>
+        <div id="coupesInline"></div>
+        <form class="coupebar" id="coupeBar" hidden autocomplete="off">
+          <strong id="cbName"></strong>
+          <label for="cbLg">Longueur (m) <input type="text" inputmode="decimal" id="cbLg" class="qty"></label>
+          <label for="cbNc">Câbles <select id="cbNc"></select></label>
+          <label for="cbNn">Nappes <select id="cbNn"></select></label>
+          <button class="btn primary" type="submit">Ajouter</button>
+          <span class="meta" id="cbOut" aria-live="polite"></span>
+        </form>
+      </div>
+      <h3 class="fam" style="margin:4px 0 0">Autres articles : recherche</h3>
       <input type="text" id="search" placeholder="Chercher un article : code ou mot (ex. 5032176, tranchée, jonction)" autocomplete="off" aria-label="Chercher un article Enedis">
-      <button type="button" class="btn" id="btnCoupes">Choisir une coupe type dans le tableau (S1500)</button>
       <div class="chips" id="chips"></div>
       <div class="results" id="results"></div>
       <p class="note" id="resNote"></p>
@@ -265,14 +293,6 @@ h3.fam{font-family:var(--display);font-size:18px;margin:14px 0 6px}
       <button class="btn danger small" type="button" id="btnDelYes">Oui, supprimer</button>
       <button class="btn small" type="button" id="btnDelNo">Annuler</button>
     </div>
-  </div>
-</div>
-
-<div class="overlay" id="ovCoupes" role="dialog" aria-modal="true" aria-labelledby="hCoupes">
-  <div class="dialog" style="max-width:900px">
-    <div class="sechead"><h2 id="hCoupes">Choisir une coupe type</h2><button class="btn small" type="button" id="btnCoupesClose">Fermer</button></div>
-    <p class="note" id="coupesNote"></p>
-    <div id="coupesBody"></div>
   </div>
 </div>
 
@@ -559,7 +579,7 @@ function setBig(which){
   try{localStorage.setItem("debourse-grand",big||"");}catch(e){}
 }
 function render(){renderSummary(); renderRec(); renderCout();}
-function renderAll(){renderSelect(); renderChips(); renderResults(); render();}
+function renderAll(){renderSelect(); renderChips(); renderCoupes(); renderResults(); render();}
 
 /* ---------- actions ---------- */
 function setMode(m){mode=m; render();}
@@ -622,9 +642,11 @@ function wire(){
   $("btnDevisCancel").onclick=closeDevisChoice; $("ovDevis").onclick=function(e){if(e.target===$("ovDevis"))closeDevisChoice();};
   $("btnCloseSet").onclick=closeSettings;
   $("ovSettings").onclick=function(e){if(e.target===$("ovSettings"))closeSettings();};
-  document.addEventListener("keydown",function(e){if(e.key!=="Escape")return; if($("ovCalc").classList.contains("open")){closeCalc();return;} if($("ovCoupes").classList.contains("open")){closeCoupes();return;} if($("ovDevis").classList.contains("open")){closeDevisChoice();return;} if($("ovInfo").classList.contains("open"))closeInfo(); else if($("ovSettings").classList.contains("open"))closeSettings();});
-  $("btnCoupes").onclick=openCoupes; $("btnCoupesClose").onclick=closeCoupes; $("ovCoupes").onclick=function(e){if(e.target===$("ovCoupes"))closeCoupes();};
-  $("coupesBody").onclick=function(e){var b=e.target.closest("[data-coupe]"); if(!b)return; closeCoupes(); openCalc(b.dataset.coupe,null);};
+  document.addEventListener("keydown",function(e){if(e.key!=="Escape")return; if($("ovCalc").classList.contains("open")){closeCalc();return;} if($("ovDevis").classList.contains("open")){closeDevisChoice();return;} if($("ovInfo").classList.contains("open"))closeInfo(); else if($("ovSettings").classList.contains("open"))closeSettings();});
+  $("cbNc").innerHTML=[1,2,3,4,5,6,7,8,9,10,11,12].map(function(n){return "<option>"+n+"</option>";}).join(""); $("cbNn").innerHTML="<option>1</option><option>2</option><option>3</option>";
+  $("coupeTabs").onclick=function(e){var b=e.target.closest("[data-ct]"); if(!b)return; coupeTab=b.dataset.ct; renderCoupes();};
+  $("coupesInline").onclick=function(e){var b=e.target.closest("[data-coupe]"); if(!b)return; coupeSel=b.dataset.coupe; renderCoupes(); $("cbLg").focus();};
+  $("coupeBar").oninput=coupeOut; $("coupeBar").onchange=coupeOut; $("coupeBar").onsubmit=function(e){e.preventDefault(); coupeAdd();};
   $("btnCalcOk").onclick=applyCalc; $("btnCalcCancel").onclick=closeCalc; $("ovCalc").onclick=function(e){if(e.target===$("ovCalc"))closeCalc();};
   $("calcFields").oninput=runCalc; $("calcFields").onchange=runCalc; $("calcFields").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();applyCalc();}};
   $("btnCloseInfo").onclick=closeInfo; $("ovInfo").onclick=function(e){if(e.target===$("ovInfo"))closeInfo();};
@@ -725,22 +747,44 @@ function coupeBtn(code){
   var inf=artInfo(byKey[k]);
   return '<button type="button" class="cellbtn" data-coupe="'+esc(k)+'"><b>'+esc(code)+'</b><span>'+fEur.format(inf.pu)+' / m</span></button>';
 }
-function openCoupes(){
+var coupeTab="CH", coupeSel=null;
+var COUPETABS=[["CH","Chaussée"],["TR","Trottoir"],["TA","Accotement, terrain vierge"],["P","Réfection non faite par le titulaire"]];
+function coupeCards(list){return '<div class="cellrow">'+list.map(function(x){return '<div class="cellcard">'+coupeBtn(x[0])+'<span class="meta">'+esc(x[1])+'</span></div>';}).join("")+"</div>";}
+function renderCoupes(){
+  $("coupeTabs").innerHTML=COUPETABS.map(function(t){return '<button type="button" class="chip" data-ct="'+t[0]+'" aria-pressed="'+(coupeTab===t[0])+'">'+esc(t[1])+'</button>';}).join("");
   var h="";
-  h+='<h3 class="fam">Sous chaussée : choisis le trafic, puis la réfection</h3><div class="gridwrap"><table class="grid pick"><thead><tr>'+GRID_CH.head.map(function(x){return "<th>"+esc(x)+"</th>";}).join("")+"</tr></thead><tbody>";
-  GRID_CH.rows.forEach(function(r){ if(r[0].charAt(0)==="P")return; var sub=/^\s/.test(r[0]);
-    h+="<tr>"+r.map(function(c,i){return i===0?'<th class="rowh'+(sub?" sub":"")+'">'+esc(c.trim())+"</th>":'<td class="'+(c===""?"none":"")+'">'+(sub||c===""?esc(c):coupeBtn(c))+"</td>";}).join("")+"</tr>";});
-  h+="</tbody></table></div>";
-  ["TR1","TR2"].forEach(function(f){var F2=FAM[f];
-    h+='<h3 class="fam">'+esc(F2.title.replace("Famille trottoir","Sous trottoir ou piste cyclable,"))+'</h3><div class="gridwrap"><table class="grid pick"><thead><tr><th>Coupe type</th><th>Réfection</th><th>Épaisseur revêtement</th></tr></thead><tbody>'+
-      F2.rows.map(function(r){return "<tr><td>"+coupeBtn(r[0])+'</td><td style="text-align:left">'+esc(r[1])+"</td><td>"+esc(r[2])+"</td></tr>";}).join("")+"</tbody></table></div>";});
-  h+='<h3 class="fam">Accotement et terrain vierge</h3><div class="cellrow">'+[["TA1","Accotement stabilisé (à 1 m au plus du bord de chaussée)"],["TA2","Accotement non stabilisé (à plus de 1 m du bord)"],["TV1","Terres agricoles labourables"],["TV2","Terres non labourables, espaces verts, pelouses"]].map(function(x){return '<div class="cellcard">'+coupeBtn(x[0])+'<span class="meta">'+esc(x[1])+'</span></div>';}).join("")+"</div>";
-  h+='<h3 class="fam">Réfection non effectuée par le titulaire (réfection provisoire)</h3><div class="cellrow">'+[["CH2p","Chaussée, trafic t5 à t4"],["CH3p","Chaussée, trafic t3"],["CH4p","Chaussée, trafic T2"],["CH5p","Chaussée, trafic T1"],["TR1p","Trottoir sans assise béton"],["TR2p","Trottoir avec assise béton"]].map(function(x){return '<div class="cellcard">'+coupeBtn(x[0])+'<span class="meta">'+esc(x[1])+'</span></div>';}).join("")+"</div>";
-  $("coupesBody").innerHTML=h;
-  $("coupesNote").textContent="Touche une coupe type : l'application te demande ensuite la longueur et le nombre de câbles, puis l'ajoute. Prix au mètre en classe "+cur.classe+" ("+(mode==="prev"?"saisie en Prévu":"saisie en Réalisé")+").";
-  $("ovCoupes").classList.add("open"); $("btnCoupesClose").focus();
+  if(coupeTab==="CH"){
+    h='<div class="gridwrap"><table class="grid pick"><thead><tr>'+GRID_CH.head.map(function(x){return "<th>"+esc(x)+"</th>";}).join("")+"</tr></thead><tbody>";
+    GRID_CH.rows.forEach(function(r){ if(r[0].charAt(0)==="P")return; var sub=/^\s/.test(r[0]);
+      h+="<tr>"+r.map(function(c,i){return i===0?'<th class="rowh'+(sub?" sub":"")+'">'+esc(c.trim())+"</th>":'<td class="'+(c===""?"none":"")+'">'+(sub||c===""?esc(c):coupeBtn(c))+"</td>";}).join("")+"</tr>";});
+    h+="</tbody></table></div>";
+  } else if(coupeTab==="TR"){
+    ["TR1","TR2"].forEach(function(f){var F2=FAM[f];
+      h+='<p class="rub" style="margin:8px 0 4px">'+esc(F2.title.replace("Famille trottoir","Trottoir ou piste cyclable,"))+'</p><div class="gridwrap"><table class="grid pick"><thead><tr><th>Coupe type</th><th>Réfection</th><th>Épaisseur revêtement</th></tr></thead><tbody>'+
+        F2.rows.map(function(r){return "<tr><td>"+coupeBtn(r[0])+'</td><td style="text-align:left">'+esc(r[1])+"</td><td>"+esc(r[2])+"</td></tr>";}).join("")+"</tbody></table></div>";});
+  } else if(coupeTab==="TA"){
+    h=coupeCards([["TA1","Accotement stabilisé (à 1 m au plus du bord de chaussée)"],["TA2","Accotement non stabilisé (à plus de 1 m du bord)"],["TV1","Terres agricoles labourables"],["TV2","Terres non labourables, espaces verts, pelouses"]]);
+  } else {
+    h=coupeCards([["CH2p","Chaussée, trafic t5 à t4"],["CH3p","Chaussée, trafic t3"],["CH4p","Chaussée, trafic T2"],["CH5p","Chaussée, trafic T1"],["TR1p","Trottoir sans assise béton"],["TR2p","Trottoir avec assise béton"]]);
+  }
+  $("coupesInline").innerHTML=h;
+  [].forEach.call($("coupesInline").querySelectorAll("[data-coupe]"),function(b){if(b.dataset.coupe===coupeSel)b.classList.add("on");});
+  var a=coupeSel?byKey[coupeSel]:null; $("coupeBar").hidden=!a;
+  if(a){var inf=artInfo(a); $("cbName").textContent=a.d.split(" ").pop()+" · "+fEur.format(inf.pu)+" / m"; coupeOut();}
 }
-function closeCoupes(){$("ovCoupes").classList.remove("open");}
+function coupeVals(){var lg=num($("cbLg").value), nc=Number($("cbNc").value), nn=Number($("cbNn").value), K=(KTAB[nn]||{})[nc]; return {lg:lg,nc:nc,nn:nn,K:K};}
+function coupeOut(){
+  var a=byKey[coupeSel]; if(!a)return; var v=coupeVals(), o=$("cbOut");
+  if(v.K==null){o.textContent="Pas de coefficient K prévu pour "+v.nc+" câble"+(v.nc>1?"s":"")+" sur "+v.nn+" nappe"+(v.nn>1?"s":"")+"."; return;}
+  if(!(v.lg>0)){o.textContent="Saisis la longueur."; return;}
+  var q=Math.round(v.lg*v.K*100)/100; o.textContent=(v.K!==1?fn(v.lg)+" m × K "+fn(v.K)+" = "+fn(q)+" m · ":"")+fEur.format(q*artInfo(a).pu);
+}
+function coupeAdd(){
+  var a=byKey[coupeSel]; if(!a)return; var v=coupeVals(); if(v.K==null){coupeOut();return;} if(!(v.lg>0)){$("cbLg").focus(); coupeOut(); return;}
+  var q=Math.round(v.lg*v.K*100)/100, txt=fn(v.lg)+" m"+(v.K!==1?" × K "+fn(v.K)+" ("+v.nc+" câbles, "+v.nn+" nappe"+(v.nn>1?"s":"")+")":"")+" = "+fn(q);
+  var line={k:coupeSel,q:q,calc:{lg:v.lg,nc:v.nc,nn:v.nn,txt:txt}}; if(mode==="reel")line.d=$("dateRec").value||today();
+  cur[mode].rec.push(line); $("cbLg").value=""; changed(); coupeOut(); $("cbLg").focus();
+}
 var calcCtx=null;
 function openCalc(k,lineIdx){
   var a=byKey[k], c=calcOf(a); if(!c)return; var old=(lineIdx!=null&&cur[mode].rec[lineIdx]&&cur[mode].rec[lineIdx].calc)||{};
