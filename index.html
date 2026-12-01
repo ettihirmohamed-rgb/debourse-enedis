@@ -61,6 +61,15 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
 .verdict.good{background:var(--good-soft);color:var(--good)} .verdict.bad{background:var(--bad-soft);color:var(--bad)}
 .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sechead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.secbtns{display:flex;flex-wrap:wrap;gap:6px}
+.secbtns .swap{display:none}
+.cols.big{grid-template-columns:minmax(0,1fr)}
+.cols.big-rec #secCout,.cols.big-cout #secRec{display:none}
+.cols.big .secbtns .swap{display:inline-block}
+.cols.big .results{max-height:70vh}
+.cols.big .sugg{max-height:60vh}
+.cols.big .line{font-size:17px}
 .grow{flex:1 1 180px}
 .qty{width:84px;text-align:right;font-variant-numeric:tabular-nums}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -95,6 +104,12 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
 .x:hover{color:var(--bad);background:var(--bad-soft)}
 .edit{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .qty.sm{width:64px;padding:6px 6px}
+.calcline{margin-top:2px}
+.sketch svg{width:100%;height:auto;display:block;font-family:var(--body)}
+.sketch .lay{stroke:var(--ink);stroke-width:1}.sketch .lay.a{fill:var(--accent-soft)}.sketch .lay.b{fill:var(--warn-soft)}.sketch .lay.none{fill:var(--sunk);stroke-dasharray:4 3}
+.sketch .ground{stroke:var(--ink);stroke-width:2}.sketch .dim{stroke:var(--muted);stroke-width:1.5}
+.sketch text{fill:var(--ink);font-size:13px}.sketch text.sm{fill:var(--muted);font-size:12px}.sketch text.in{font-weight:600}.sketch text.tot{font-weight:700;font-size:14px}
+.linkbtn{border:0;background:transparent;color:var(--accent);text-decoration:underline;cursor:pointer;padding:2px 0;font-size:14px}
 .total{display:flex;justify-content:space-between;font-weight:700;border-top:2px solid var(--ink);padding-top:8px;font-variant-numeric:tabular-nums}
 .empty{color:var(--muted);font-size:14px;padding:10px 0;border-top:1px solid var(--line)}
 .form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:8px;align-items:end}
@@ -170,9 +185,9 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
     <p class="note" id="compare"></p>
   </section>
 
-  <div class="cols">
-    <section class="card" aria-labelledby="hRec">
-      <h2 id="hRec">À facturer</h2>
+  <div class="cols" id="cols">
+    <section class="card" id="secRec" aria-labelledby="hRec">
+      <div class="sechead"><h2 id="hRec">À facturer</h2><span class="secbtns"><button type="button" class="btn small" data-focus="rec" aria-pressed="false">Agrandir</button><button type="button" class="btn small swap" data-focus="cout">Passer au coût du chantier</button></span></div>
       <div class="row" id="dateRowRec" hidden>
         <label for="dateRec" class="note">Date des travaux</label>
         <input type="date" id="dateRec">
@@ -186,8 +201,8 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
       <div class="total"><span>Total à facturer</span><span id="recTotal">0,00 €</span></div>
     </section>
 
-    <section class="card" aria-labelledby="hCout">
-      <h2 id="hCout">Coût du chantier</h2>
+    <section class="card" id="secCout" aria-labelledby="hCout">
+      <div class="sechead"><h2 id="hCout">Coût du chantier</h2><span class="secbtns"><button type="button" class="btn small" data-focus="cout" aria-pressed="false">Agrandir</button><button type="button" class="btn small swap" data-focus="rec">Passer à « À facturer »</button></span></div>
       <div class="row" id="dateRowCout" hidden>
         <label for="dateCout" class="note">Date de la dépense</label>
         <input type="date" id="dateCout">
@@ -237,6 +252,20 @@ select,input[type=text],input[type=date]{border:1px solid var(--line);background
       <button class="btn danger small" type="button" id="btnDelYes">Oui, supprimer</button>
       <button class="btn small" type="button" id="btnDelNo">Annuler</button>
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovCalc" role="dialog" aria-modal="true" aria-labelledby="hCalc">
+  <div class="dialog" style="max-width:560px">
+    <h2 id="hCalc">Calculer la quantité</h2>
+    <p class="note" id="calcTitle" style="font-weight:600;color:var(--ink)"></p>
+    <div class="grid2" id="calcFields"></div>
+    <p class="note" id="calcK" hidden>Le coefficient K pour plusieurs câbles (série S1500, § 4.2.4) est appliqué automatiquement. Il ne s'applique pas à 3 câbles unipolaires en botte ni aux conducteurs de terre : laisse alors 1 câble.</p>
+    <div class="verdict" id="calcOut" aria-live="polite"></div>
+    <div id="calcSvg" class="sketch"></div>
+    <p class="note" id="calcDetail"></p>
+    <p class="note" id="calcWarn" style="color:var(--bad);font-weight:600"></p>
+    <div class="row" style="justify-content:flex-end"><button class="btn small" type="button" id="btnCalcCancel">Annuler</button><button class="btn primary" type="button" id="btnCalcOk">Ajouter au chantier</button></div>
   </div>
 </div>
 
@@ -418,12 +447,13 @@ function renderChips(){
   $("chips").innerHTML=h;
 }
 function renderResults(){
-  var words=norm($("search").value).split(/\s+/).filter(Boolean), out=[], count=0, cap=(serie!==-1||words.length)?400:60;
+  var words=norm($("search").value).split(/\s+/).filter(Boolean), out=[], top=[], count=0, cap=(serie!==-1||words.length)?400:60;
   for(var i=0;i<DATA.articles.length;i++){
     var a=DATA.articles[i]; if(serie!==-1&&a.s!==serie)continue;
     if(words.length){var hay=a._h+" "+artInfo(a).code+(a._x||""); if(!words.every(function(w){return hay.indexOf(w)!==-1;}))continue;}
-    count++; if(out.length<cap)out.push(a);
+    count++; if(words.length===1&&artInfo(a).code===words[0])top.push(a); else if(out.length<cap)out.push(a);
   }
+  out=top.concat(out);
   var lastCh=null;
   $("results").innerHTML=out.map(function(a){
     var head=""; if(a.ch!==lastCh){lastCh=a.ch; head='<div class="chap">'+esc(DATA.series[a.s].split(" ")[0])+" · "+esc(a.ch||"Sans chapitre")+'</div>';}
@@ -437,6 +467,7 @@ function rowHtml(a){
     return '<div class="res"><button type="button" class="info" aria-label="Signification de l\'article" title="Signification de l\'article" data-info="'+esc(a.k)+'">i</button><div class="txt"><div class="d">'+esc(a.d)+'</div><div class="meta">'+(inf.code?esc(inf.code)+" · ":"")+esc(DATA.series[a.s].split(" ")[0])+" · "+price+'</div></div>'+
       (inf.pu==null?'<input type="text" class="qty" inputmode="decimal" placeholder="€" aria-label="Prix unitaire en euros" data-pu="'+esc(a.k)+'">':'')+
       '<input type="text" class="qty" inputmode="decimal" placeholder="Qté" aria-label="Quantité" data-q="'+esc(a.k)+'">'+
+      (calcOf(a)?'<button type="button" class="btn small" data-calc="'+esc(a.k)+'" title="Calculer la quantité à partir des dimensions">Calculer</button>':'')+
       '<button type="button" class="btn small primary" data-add="'+esc(a.k)+'">Ajouter</button></div>';
   }).join("");
 }
@@ -445,7 +476,7 @@ function renderRec(){
   if(mode==="reel")rows.sort(function(x,y){return String(y.l.d||"").localeCompare(String(x.l.d||""));});
   $("recLines").innerHTML=rows.map(function(r){
     var a=byKey[r.l.k], inf=a?artInfo(a):null, amt=recAmount(r.l); tot+=amt;
-    return '<div class="line"><div class="nameinfo">'+(a?'<button type="button" class="info" aria-label="Signification de l\'article" title="Signification de l\'article" data-info="'+esc(a.k)+'">i</button>':'')+'<div><div>'+esc(a?a.d:"Article inconnu ("+r.l.k+")")+'</div><div class="meta">'+(mode==="reel"?esc(frDate(r.l.d))+" · ":"")+(inf&&inf.code?esc(inf.code)+" · ":"")+(a?esc(a.u):"")+'</div></div></div>'+
+    return '<div class="line"><div class="nameinfo">'+(a?'<button type="button" class="info" aria-label="Signification de l\'article" title="Signification de l\'article" data-info="'+esc(a.k)+'">i</button>':'')+'<div><div>'+esc(a?a.d:"Article inconnu ("+r.l.k+")")+'</div><div class="meta">'+(mode==="reel"?esc(frDate(r.l.d))+" · ":"")+(inf&&inf.code?esc(inf.code)+" · ":"")+(a?esc(a.u):"")+'</div>'+(r.l.calc&&r.l.calc.txt?'<div class="meta calcline">Calcul : '+esc(r.l.calc.txt)+'</div>':'')+(calcOf(a)?'<button type="button" class="linkbtn" data-rc="'+r.i+'">'+(r.l.calc?"Modifier le calcul":"Calculer la quantité")+'</button>':'')+'</div></div>'+
       '<input type="text" class="qty" inputmode="decimal" value="'+esc(fNum.format(num(r.l.q)))+'" aria-label="Quantité" data-rq="'+r.i+'">'+
       '<div class="amt">'+fEur.format(amt)+'</div><button type="button" class="x" aria-label="Supprimer la ligne" data-rx="'+r.i+'">×</button></div>';
   }).join("")||'<div class="empty">Aucun article pour l\'instant. Cherche un article ci-dessus, tape la quantité, puis Ajouter.</div>';
@@ -488,6 +519,12 @@ function formLabels(){
   $("lQte").textContent=dj?"Nombre de jours":((mode==="prev"?"Quantité par jour":"Quantité")+(it&&it.u?" ("+it.u+")":""));
   $("lPu").textContent=dj?"Prix par jour €":"Prix unitaire €";
 }
+var big=null;
+function setBig(which){
+  big=(big===which)?null:which; var c=$("cols"); c.className="cols"+(big?" big big-"+big:"");
+  [].forEach.call(document.querySelectorAll(".secbtns [data-focus]:not(.swap)"),function(b){var on=big===b.dataset.focus; b.textContent=on?"Réduire":"Agrandir"; b.setAttribute("aria-pressed",on);});
+  try{localStorage.setItem("debourse-grand",big||"");}catch(e){}
+}
 function render(){renderSummary(); renderRec(); renderCout();}
 function renderAll(){renderSelect(); renderChips(); renderResults(); render();}
 
@@ -508,10 +545,10 @@ function wire(){
     if(same){same.q=num(same.q)+q; if(line.pu)same.pu=line.pu;} else cur[mode].rec.push(line);
     document.querySelector('[data-q="'+k+'"]').value=""; changed();
   }
-  $("results").onclick=function(e){var i=e.target.closest("[data-info]"); if(i){openInfo(i.dataset.info);return;} var b=e.target.closest("[data-add]"); if(b)addArticle(b.dataset.add);};
+  $("results").onclick=function(e){var i=e.target.closest("[data-info]"); if(i){openInfo(i.dataset.info);return;} var c=e.target.closest("[data-calc]"); if(c){openCalc(c.dataset.calc,null);return;} var b=e.target.closest("[data-add]"); if(b)addArticle(b.dataset.add);};
   $("results").onkeydown=function(e){if(e.key==="Enter"&&e.target.dataset.q){e.preventDefault();addArticle(e.target.dataset.q);}};
-  $("recLines").onclick=function(e){var i=e.target.closest("[data-info]"); if(i){openInfo(i.dataset.info);return;} var b=e.target.closest("[data-rx]"); if(!b)return; cur[mode].rec.splice(Number(b.dataset.rx),1); changed();};
-  $("recLines").onchange=function(e){var i=e.target.dataset.rq; if(i==null)return; var q=num(e.target.value); if(q<=0)cur[mode].rec.splice(Number(i),1); else cur[mode].rec[Number(i)].q=q; changed();};
+  $("recLines").onclick=function(e){var i=e.target.closest("[data-info]"); if(i){openInfo(i.dataset.info);return;} var rc=e.target.closest("[data-rc]"); if(rc){var ix=Number(rc.dataset.rc); openCalc(cur[mode].rec[ix].k,ix);return;} var b=e.target.closest("[data-rx]"); if(!b)return; cur[mode].rec.splice(Number(b.dataset.rx),1); changed();};
+  $("recLines").onchange=function(e){var i=e.target.dataset.rq; if(i==null)return; var q=num(e.target.value); if(q<=0)cur[mode].rec.splice(Number(i),1); else{cur[mode].rec[Number(i)].q=q; delete cur[mode].rec[Number(i)].calc;} changed();};
   $("coutLines").onchange=function(e){
     var d=e.target.dataset, v=num(e.target.value), list=cur[mode].cout;
     if(d.cq!=null){if(v<=0)list.splice(Number(d.cq),1); else list[Number(d.cq)].q=v;}
@@ -539,12 +576,18 @@ function wire(){
     $("cNom").value=""; $("cQte").value=""; $("cPu").value=""; $("cJours").value="1"; changed(); formLabels(); $("cNom").focus();
   };
   $("btnSettings").onclick=openSettings;
+  $("cols").addEventListener("click",function(e){var b=e.target.closest("[data-focus]"); if(!b)return;
+    if(b.classList.contains("swap")){big=null; setBig(b.dataset.focus);} else setBig(b.dataset.focus);
+    var sec=$(big==="cout"?"secCout":big==="rec"?"secRec":b.dataset.focus==="cout"?"secCout":"secRec"); if(sec.scrollIntoView)sec.scrollIntoView({block:"start",behavior:"smooth"});});
+  try{var g=localStorage.getItem("debourse-grand"); if(g==="rec"||g==="cout")setBig(g);}catch(e){}
   $("btnExport").onclick=exportExcel; $("btnDevis").onclick=openDevisChoice;
   $("btnDevisFull").onclick=function(){closeDevisChoice(); exportDevis(false);}; $("btnDevisPts").onclick=function(){closeDevisChoice(); exportDevis(true);};
   $("btnDevisCancel").onclick=closeDevisChoice; $("ovDevis").onclick=function(e){if(e.target===$("ovDevis"))closeDevisChoice();};
   $("btnCloseSet").onclick=closeSettings;
   $("ovSettings").onclick=function(e){if(e.target===$("ovSettings"))closeSettings();};
-  document.addEventListener("keydown",function(e){if(e.key!=="Escape")return; if($("ovDevis").classList.contains("open")){closeDevisChoice();return;} if($("ovInfo").classList.contains("open"))closeInfo(); else if($("ovSettings").classList.contains("open"))closeSettings();});
+  document.addEventListener("keydown",function(e){if(e.key!=="Escape")return; if($("ovCalc").classList.contains("open")){closeCalc();return;} if($("ovDevis").classList.contains("open")){closeDevisChoice();return;} if($("ovInfo").classList.contains("open"))closeInfo(); else if($("ovSettings").classList.contains("open"))closeSettings();});
+  $("btnCalcOk").onclick=applyCalc; $("btnCalcCancel").onclick=closeCalc; $("ovCalc").onclick=function(e){if(e.target===$("ovCalc"))closeCalc();};
+  $("calcFields").oninput=runCalc; $("calcFields").onchange=runCalc; $("calcFields").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();applyCalc();}};
   $("btnCloseInfo").onclick=closeInfo; $("ovInfo").onclick=function(e){if(e.target===$("ovInfo"))closeInfo();};
   $("btnDelete").onclick=function(){$("confirmDel").hidden=false;};
   $("btnDelNo").onclick=function(){$("confirmDel").hidden=true;};
@@ -580,6 +623,97 @@ function famHtml(f,cur){
 function gridHtml(g,cur){
   return '<div class="gridwrap"><table class="grid"><thead><tr>'+g.head.map(function(h){return "<th>"+esc(h)+"</th>";}).join("")+"</tr></thead><tbody>"+
     g.rows.map(function(r){return "<tr>"+r.map(function(c,i){return i===0?'<th class="rowh'+(/^\s/.test(c)?" sub":"")+'">'+esc(c.trim())+"</th>":'<td class="'+(c===cur?"hit":(c===""?"none":""))+'">'+esc(c)+"</td>";}).join("")+"</tr>";}).join("")+"</tbody></table></div>";
+}
+var KTAB={1:{1:1,2:1.4,3:2.1,4:2.8,5:3.5,6:4.2},2:{2:1.2,3:1.6,4:1.8,5:2.6,6:2.8,7:4.1,8:4.3,9:5.2,10:5.3,11:6.1,12:6.2},3:{3:1.8,4:2.8,5:2.9,6:3.0,7:4.1,8:4.2,9:4.3,10:5.3,11:5.4,12:5.5}};
+var F={lg:{id:"lg",label:"Longueur de tranchée (m)"},ep:{id:"ep",label:"Épaisseur (cm)"},sl:{id:"sl",label:"Sur-largeur (m)"},lr:{id:"lg",label:"Longueur de réfection (m)"}};
+function fn(x){return fNum.format(x);}
+function tranche(v,t,what){var n=Math.ceil(v.ep/t-1e-9); return {n:n,txt:fn(v.ep)+" cm "+what+" → "+n+" tranche"+(n>1?"s":"")+" de "+t+" cm"};}
+var CALCS={
+  coupe:{k:true,fields:[F.lg],run:function(v){return {q:v.lg*v.K,txt:fn(v.lg)+" m"};}},
+  tr10:{k:true,fields:[{id:"ep",label:"Épaisseur de matériau imposé (cm)"},F.lg],run:function(v){var t=tranche(v,10,"imposés"); return {q:t.n*v.lg*v.K,txt:t.txt+" × "+fn(v.lg)+" m",sk:{n:t.n,t:10,ep:v.ep,L:v.lg,what:"matériau imposé"}};}},
+  tr5:{k:true,fields:[{id:"ep",label:"Épaisseur de terrain T2 (cm)"},F.lg],run:function(v){var t=tranche(v,5,"de terrain T2"); return {q:t.n*v.lg*v.K,txt:t.txt+" × "+fn(v.lg)+" m",sk:{n:t.n,t:5,ep:v.ep,L:v.lg,what:"terrain T2"}};}},
+  sp:{k:true,fields:[{id:"cms",label:"Couverture de la coupe type (CMS)",options:[[65,"65 cm — trottoir, accotement, TV2"],[85,"85 cm — chaussée"],[110,"110 cm — TV1 terres labourables"]]},{id:"cr",label:"Couverture réelle demandée (cm)"},F.lg],
+    run:function(v,o){var seuil=v.cms===110?120:1.2*v.cms, max=o.max, pris=Math.min(v.cr,max), exc=pris-seuil, w="";
+      if(o.max===110&&v.cr>110)w="Au-delà de 110 cm de couverture, c'est l'article 5033479 qui s'applique (les deux ne se cumulent pas).";
+      if(o.max===160&&v.cr<=110)w="Jusqu'à 110 cm de couverture, c'est l'article 5033478 qui s'applique.";
+      if(o.max===160&&v.cr>160)w="La série limite cet article à 160 cm de couverture : le calcul est plafonné à 160 cm.";
+      if(exc<=0)return {q:0,txt:"Couverture de "+fn(v.cr)+" cm : pas au-delà du seuil de "+fn(seuil)+" cm (120 % de la CMS), aucune plus-value.",warn:w};
+      var n=Math.ceil(exc/5-1e-9); return {q:n*v.lg*v.K,txt:fn(pris)+" cm − seuil "+fn(seuil)+" cm = "+fn(exc)+" cm → "+n+" tranche"+(n>1?"s":"")+" de 5 cm × "+fn(v.lg)+" m",warn:w,sk:{n:n,t:5,ep:exc,L:v.lg,what:"sur-profondeur",top:"Compris dans la coupe type : jusqu'à "+fn(seuil)+" cm de couverture"}};}},
+  rab:{fields:[{id:"ep",label:"Profondeur de rabotage (cm)"},F.lr,F.sl],run:function(v){var t=tranche(v,10,"de rabotage"); return {q:t.n*v.lg*v.sl,txt:t.txt+" × "+fn(v.lg)+" m × "+fn(v.sl)+" m de sur-largeur",sk:{n:t.n,t:10,ep:v.ep,L:v.lg,W:v.sl,what:"rabotage"}};}},
+  m2:{fields:[F.lr,F.sl],run:function(v){return {q:v.lg*v.sl,txt:fn(v.lg)+" m × "+fn(v.sl)+" m de sur-largeur",sk:{rect:1,L:v.lg,W:v.sl}};}},
+  cmm2:{fields:[F.lr,F.sl,{id:"ep",label:"Épaisseur d'enrobé (cm)"}],run:function(v){return {q:v.lg*v.sl*v.ep,txt:fn(v.lg)+" m × "+fn(v.sl)+" m × "+fn(v.ep)+" cm",sk:{rect:1,L:v.lg,W:v.sl,ep:v.ep}};}},
+  cmml:{k:true,fields:[{id:"ep",label:"Surépaisseur au-delà de l'épaisseur conventionnelle (cm)"},F.lg],run:function(v){return {q:v.ep*v.lg*v.K,txt:fn(v.ep)+" cm × "+fn(v.lg)+" m"};}},
+  fouille:{fields:[{id:"typ",label:"Type de fouille",options:[[3,"Accessoire BT — volume conventionnel 3 m³"],[4.8,"Accessoire HTA — volume conventionnel 4,8 m³"],[0,"Fouille exceptionnelle — tout le volume"]]},{id:"lo",label:"Longueur réelle (m)"},{id:"la",label:"Largeur réelle (m)"},{id:"pr",label:"Profondeur réelle (m)"}],
+    run:function(v){var vol=v.lo*v.la*v.pr, q=Math.max(0,vol-v.typ); return {q:q,txt:fn(v.lo)+" × "+fn(v.la)+" × "+fn(v.pr)+" m = "+fn(vol)+" m³"+(v.typ?" − "+fn(v.typ)+" m³ conventionnels":""),warn:q===0?"Le volume réel ne dépasse pas le volume conventionnel : pas de plus-value.":""};}}
+};
+var CALCKEY={"5032349":["tr10"],"5032350":["tr10"],"5033487":["tr5"],"5033478":["sp",{max:110}],"5033479":["sp",{max:160}],"5033488":["rab"],"5032357":["m2"],"5032361":["m2"],"5032362":["m2"],"5032363":["m2"],"5032364":["m2"],"5032359":["cmm2"],"5032360":["cmm2"],"5033485":["cmml"],"5033486":["cmml"],"S1500-F3":["fouille"]};
+function calcOf(a){if(!a||a.s!==0)return null; var c=CALCKEY[a.k]; if(c)return {def:CALCS[c[0]],opt:c[1]||{}}; if(a.ch.indexOf("COUPES")===0)return {def:CALCS.coupe,opt:{}}; return null;}
+function schema(k,K){
+  var W=520, x0=96, x1=436, w=x1-x0, o=[], y=30, i;
+  function t(x,yy,txt,cls,anchor){return '<text x="'+x+'" y="'+yy+'" class="'+(cls||"")+'" text-anchor="'+(anchor||"middle")+'">'+esc(txt)+'</text>';}
+  if(k.rect){
+    var h=Math.max(36,Math.min(110,w*k.W/Math.max(k.L,0.01)));
+    o.push(t(x0,18,"Vue de dessus","sm","start"));
+    o.push('<rect x="'+x0+'" y="'+y+'" width="'+w+'" height="'+h+'" class="lay a"/>');
+    o.push(t(x0+w/2,y+h/2+5,"sur-largeur à refaire"+(k.ep?" · "+fn(k.ep)+" cm d\'épaisseur":""),"in"));
+    o.push('<line x1="'+x0+'" y1="'+(y+h+14)+'" x2="'+x1+'" y2="'+(y+h+14)+'" class="dim"/>'+t(x0+w/2,y+h+30,"longueur "+fn(k.L)+" m","sm"));
+    o.push('<line x1="'+(x1+12)+'" y1="'+y+'" x2="'+(x1+12)+'" y2="'+(y+h)+'" class="dim"/>'+t(x1+18,y+h/2+4,fn(k.W)+" m","sm","start"));
+    return '<svg viewBox="0 0 '+W+' '+(y+h+40)+'" role="img" aria-label="Schéma de la surface">'+o.join("")+'</svg>';
+  }
+  var n=Math.min(k.n,8), lh=30, used=k.ep, full=k.n*k.t;
+  o.push(t(x0,18,"Vue en coupe le long de la tranchée","sm","start"));
+  if(k.top){o.push('<rect x="'+x0+'" y="'+y+'" width="'+w+'" height="26" class="lay none"/>'+t(x0+w/2,y+17,k.top,"sm")); y+=26;}
+  else{o.push('<line x1="'+(x0-20)+'" y1="'+y+'" x2="'+(x1+20)+'" y2="'+y+'" class="ground"/>');}
+  var yTop=y;
+  for(i=0;i<n;i++){
+    var part=Math.max(0,Math.min(1,(used-i*k.t)/k.t)), last=(i===k.n-1)&&part<1;
+    o.push('<rect x="'+x0+'" y="'+y+'" width="'+w+'" height="'+lh+'" class="lay '+(i%2?"b":"a")+'"/>');
+    if(last)o.push('<rect x="'+x0+'" y="'+(y+lh*part)+'" width="'+w+'" height="'+(lh*(1-part))+'" class="lay none"/>');
+    o.push(t(x0+w/2,y+lh/2+5,"tranche "+(i+1)+" : "+k.t+" cm × "+fn(k.L)+" m"+(k.W?" × "+fn(k.W)+" m":"")+(last?"  (entamée, comptée entière)":""),"in"));
+    o.push(t(x0-8,y+lh/2+4,k.t+" cm","sm","end"));
+    y+=lh;
+  }
+  if(k.n>n){o.push(t(x0+w/2,y+16,"… et "+(k.n-n)+" autre"+(k.n-n>1?"s":"")+" tranche"+(k.n-n>1?"s":""),"sm")); y+=22;}
+  o.push('<line x1="'+(x1+12)+'" y1="'+yTop+'" x2="'+(x1+12)+'" y2="'+(yTop+n*lh)+'" class="dim"/>'+t(x1+18,yTop+n*lh/2-3,fn(k.ep)+" cm","sm","start")+t(x1+18,yTop+n*lh/2+12,"→ "+fn(full)+" cm","sm","start"));
+  o.push('<line x1="'+x0+'" y1="'+(y+14)+'" x2="'+x1+'" y2="'+(y+14)+'" class="dim"/>'+t(x0+w/2,y+30,"longueur "+fn(k.L)+" m","sm"));
+  o.push(t(x0+w/2,y+50,k.n+" tranche"+(k.n>1?"s":"")+" × "+fn(k.L)+" m"+(k.W?" × "+fn(k.W)+" m":"")+(K&&K!==1?" × K "+fn(K):"")+" = "+fn(Math.round(k.n*k.L*(k.W||1)*(K||1)*100)/100),"tot"));
+  return '<svg viewBox="0 0 '+W+' '+(y+60)+'" role="img" aria-label="Schéma des tranches de '+esc(k.what)+'">'+o.join("")+'</svg>';
+}
+var calcCtx=null;
+function openCalc(k,lineIdx){
+  var a=byKey[k], c=calcOf(a); if(!c)return; var old=(lineIdx!=null&&cur[mode].rec[lineIdx]&&cur[mode].rec[lineIdx].calc)||{};
+  calcCtx={k:k,c:c,line:lineIdx,from:document.activeElement};
+  $("calcTitle").textContent=a.d;
+  var h=c.def.fields.map(function(f){
+    var val=old[f.id]!=null?old[f.id]:"";
+    return '<div class="field"><label for="cf_'+f.id+'">'+esc(f.label)+'</label>'+(f.options?'<select id="cf_'+f.id+'">'+f.options.map(function(o){return '<option value="'+o[0]+'"'+(String(val)===String(o[0])?" selected":"")+'>'+esc(o[1])+'</option>';}).join("")+'</select>':'<input type="text" inputmode="decimal" id="cf_'+f.id+'" value="'+esc(val===""?"":String(val).replace(".",","))+'">')+'</div>';}).join("");
+  if(c.def.k){
+    h+='<div class="field"><label for="cf_nc">Nombre de câbles dans la tranchée</label><select id="cf_nc">'+[1,2,3,4,5,6,7,8,9,10,11,12].map(function(n){return '<option'+((old.nc||1)===n?" selected":"")+'>'+n+'</option>';}).join("")+'</select></div>'+
+       '<div class="field"><label for="cf_nn">Nombre de nappes</label><select id="cf_nn">'+[1,2,3].map(function(n){return '<option'+((old.nn||1)===n?" selected":"")+'>'+n+'</option>';}).join("")+'</select></div>';
+  }
+  $("calcFields").innerHTML=h; $("calcK").hidden=!c.def.k; $("btnCalcOk").textContent=lineIdx!=null?"Mettre à jour la ligne":"Ajouter au chantier";
+  runCalc(); $("ovCalc").classList.add("open"); var first=$("calcFields").querySelector("input,select"); if(first)first.focus();
+}
+function runCalc(){
+  var c=calcCtx.c, v={}, ok=true;
+  c.def.fields.forEach(function(f){var el=$("cf_"+f.id); v[f.id]=num(el.value); if(!f.options&&!(v[f.id]>0))ok=false;});
+  var out=$("calcOut"), warn=$("calcWarn"); warn.textContent=""; calcCtx.res=null; $("calcDetail").textContent=""; $("calcSvg").innerHTML="";
+  if(c.def.k){v.nc=Number($("cf_nc").value); v.nn=Number($("cf_nn").value); var K=(KTAB[v.nn]||{})[v.nc];
+    if(K==null){out.textContent="Quantité : —"; warn.textContent="La série ne prévoit pas de coefficient K pour "+v.nc+" câble"+(v.nc>1?"s":"")+" sur "+v.nn+" nappe"+(v.nn>1?"s":"")+". Change le nombre de câbles ou de nappes."; return;}
+    v.K=K;}
+  if(!ok){out.textContent="Quantité : remplis toutes les cases."; return;}
+  var r=c.def.run(v,c.opt), q=Math.round(r.q*100)/100, txt=r.txt+(c.def.k&&v.K!==1?" × K "+fn(v.K)+" ("+v.nc+" câbles, "+v.nn+" nappe"+(v.nn>1?"s":"")+")":"")+(q>0?" = "+fn(q):"");
+  out.textContent="Quantité : "+fn(q)+" "+(byKey[calcCtx.k].u||""); $("calcDetail").textContent=txt; warn.textContent=r.warn||""; if(r.sk&&(r.sk.rect||r.sk.n>0))$("calcSvg").innerHTML=schema(r.sk,v.K);
+  var save={txt:txt}; c.def.fields.forEach(function(f){save[f.id]=v[f.id];}); if(c.def.k){save.nc=v.nc; save.nn=v.nn;}
+  calcCtx.res={q:q,calc:save};
+}
+function closeCalc(){$("ovCalc").classList.remove("open"); var f=calcCtx&&calcCtx.from; if(f&&f.focus&&document.contains(f))f.focus();}
+function applyCalc(){
+  if(!calcCtx||!calcCtx.res||!(calcCtx.res.q>0)){$("calcWarn").textContent=$("calcWarn").textContent||"La quantité calculée est nulle : rien à ajouter."; return;}
+  var r=calcCtx.res;
+  if(calcCtx.line!=null){var l=cur[mode].rec[calcCtx.line]; l.q=r.q; l.calc=r.calc;}
+  else{var line={k:calcCtx.k,q:r.q,calc:r.calc}, puEl=document.querySelector('[data-pu="'+calcCtx.k+'"]'); if(puEl&&num(puEl.value)>0)line.pu=num(puEl.value); if(mode==="reel")line.d=$("dateRec").value||today(); cur[mode].rec.push(line);}
+  $("ovCalc").classList.remove("open"); changed();
 }
 var DESC=null, descState="loading", infoFrom=null;
 function loadDesc(){fetch("desc.json").then(function(r){if(!r.ok)throw new Error("desc"); return r.json();}).then(function(d){DESC=d; descState="ok"; DATA.articles.forEach(function(a){var x=d[a.k]; if(x)a._x=" "+norm((x.r||"")+" "+x.t);}); if($("search").value)renderResults();}).catch(function(){descState="error";});}
