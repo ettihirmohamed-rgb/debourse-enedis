@@ -283,6 +283,16 @@ h3.fam{font-family:var(--display);font-size:18px;margin:14px 0 6px}
         <button class="btn primary" type="submit">Ajouter</button>
       </form>
       <p class="note" id="coutHint"></p>
+      <details class="libre" id="coutLibreBox"><summary>+ Ajouter une prestation libre (à nommer, avec son prix)</summary>
+        <form class="form" id="coutLibreForm" autocomplete="off">
+          <div class="wide"><label for="cfNom">Nom de la prestation</label><input type="text" id="cfNom" placeholder="ex. Location benne, nettoyage voirie, intervention dépannage"></div>
+          <div><label for="cfU">Unité</label><input type="text" id="cfU" value="U"></div>
+          <div><label for="cfQ">Quantité</label><input type="text" id="cfQ" inputmode="decimal" value="1"></div>
+          <div><label for="cfPu">Prix unitaire HT €</label><input type="text" id="cfPu" inputmode="decimal"></div>
+          <button class="btn primary" type="submit">Ajouter</button>
+        </form>
+        <p class="note" id="coutLibreMsg" style="margin:6px 0 0"></p>
+      </details>
       <div class="lines" id="coutLines"></div>
       <div id="catTotals"></div>
       <div class="total"><span>Total coût</span><span id="coutTotal">0,00 €</span></div>
@@ -573,7 +583,7 @@ function renderCout(){
     var l=r.l, amt=coutAmount(l), it=catByName[l.n], dj=!!(it&&it.dj)||(l.u==="j"&&l.cat==="Sous-traitance"); tot+=amt; cats[l.cat||"Autre"]=(cats[l.cat||"Autre"]||0)+amt;
     return '<div class="line"><div><div>'+esc(l.n)+' <span class="tag">'+esc(l.cat||"Autre")+'</span></div><div class="meta">'+(mode==="reel"?esc(frDate(l.d)):"")+(num(l.pu)===0?(mode==="reel"?" · ":"")+"prix manquant":"")+'</div></div>'+
       '<div class="edit"><input type="text" class="qty sm" inputmode="decimal" value="'+esc(fNum.format(num(l.q)))+'" aria-label="'+(dj?"Nombre de jours":"Quantité"+(mode==="prev"?" par jour":""))+'" title="'+(dj?"Nombre de jours":"Quantité"+(mode==="prev"?" par jour":""))+'" data-cq="'+r.i+'"><span class="meta">'+esc(l.u||"")+'</span>'+
-      (mode==="prev"&&!dj?'<span class="meta">×</span><input type="text" class="qty sm" inputmode="decimal" value="'+esc(fNum.format(num(l.j==null?1:l.j)))+'" aria-label="Nombre de jours" title="Nombre de jours" data-cj="'+r.i+'"><span class="meta">j</span>':'')+
+      (mode==="prev"&&!dj&&!l.lib?'<span class="meta">×</span><input type="text" class="qty sm" inputmode="decimal" value="'+esc(fNum.format(num(l.j==null?1:l.j)))+'" aria-label="Nombre de jours" title="Nombre de jours" data-cj="'+r.i+'"><span class="meta">j</span>':'')+
       '<span class="meta">×</span><input type="text" class="qty sm" inputmode="decimal" value="'+esc(fNum.format(num(l.pu)))+'" aria-label="'+(dj?"Prix par jour":"Prix unitaire")+' en euros" title="'+(dj?"Prix par jour":"Prix unitaire")+' en euros" data-cp="'+r.i+'"><span class="meta">€</span></div>'+
       '<div class="amt">'+fEur.format(amt)+'</div><button type="button" class="x" aria-label="Supprimer la ligne" data-cx="'+r.i+'">×</button></div>';
   }).join("")||'<div class="empty">Aucun coût pour l\'instant. Remplis la ligne ci-dessus, puis Ajouter.</div>';
@@ -652,6 +662,13 @@ function wire(){
     if(!(pu>0)){$("libreMsg").textContent="Indique le prix de la prestation."; $("lfPu").focus(); return;}
     var line={k:"libre",n:n,u:$("lfU").value.trim()||"U",q:q,pu:pu}; if(mode==="reel")line.d=$("dateRec").value||today();
     cur[mode].rec.push(line); $("lfNom").value=""; $("lfPu").value=""; $("lfQ").value="1"; $("libreMsg").textContent="« "+n+" » ajoutée."; changed(); $("lfNom").focus();};
+  $("coutLibreForm").onsubmit=function(e){e.preventDefault();
+    var n=$("cfNom").value.trim(), q=num($("cfQ").value), pu=num($("cfPu").value);
+    if(!n){$("coutLibreMsg").textContent="Donne un nom à la prestation."; $("cfNom").focus(); return;}
+    if(!(q>0)){$("coutLibreMsg").textContent="Indique une quantité."; $("cfQ").focus(); return;}
+    if(!(pu>0)){$("coutLibreMsg").textContent="Indique le prix de la prestation."; $("cfPu").focus(); return;}
+    var l={n:n,cat:"Autre",u:$("cfU").value.trim()||"U",q:q,pu:pu,lib:true}; if(mode==="prev")l.j=1; else l.d=$("dateCout").value||today();
+    cur[mode].cout.push(l); $("cfNom").value=""; $("cfPu").value=""; $("cfQ").value="1"; $("coutLibreMsg").textContent="« "+n+" » ajoutée au coût du chantier."; changed(); $("cfNom").focus();};
   $("recLines").onchange=function(e){var pi=e.target.dataset.rpu; if(pi!=null){var v=num(e.target.value); cur[mode].rec[Number(pi)].pu=v>=0?v:0; changed(); return;} var i=e.target.dataset.rq; if(i==null)return; var q=num(e.target.value); if(q<=0)cur[mode].rec.splice(Number(i),1); else{cur[mode].rec[Number(i)].q=q; delete cur[mode].rec[Number(i)].calc;} changed();};
   $("coutLines").onchange=function(e){
     var d=e.target.dataset, v=num(e.target.value), list=cur[mode].cout;
@@ -678,7 +695,7 @@ function wire(){
     var it=catByName[n], pu=num($("cPu").value), l={n:n,cat:it?it.cat:"Autre",u:it?it.u:"",q:q,pu:pu};
     if(it&&it.free){$("cNom").value=""; $("cNom").focus(); return;}
     if(mode==="prev")l.j=((it&&it.dj)||(freeCost&&!it))?1:(num($("cJours").value)||1); else l.d=$("dateCout").value||today();
-    if(freeCost&&!it)l.cat="Autre";
+    if(freeCost&&!it){l.cat="Autre"; l.lib=true;}
     cur[mode].cout.push(l);
     if(it&&pu>0&&num((it.n in config.prix)?config.prix[it.n]:it.pu)!==pu){config.prix[it.n]=pu; queue("config");}
     $("cNom").value=""; $("cQte").value=""; $("cPu").value=""; $("cJours").value="1"; freeCost=false; $("cNom").placeholder="ex. Chef d'équipe, sous-traitant, mini-pelle, sable"; changed(); formLabels(); $("cNom").focus();
