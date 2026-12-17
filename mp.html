@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ENSIO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-ensio.svg" type="image/svg+xml">
+<title>Marquage-piquetage – ENSIO</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f5f7;color:#222;padding-bottom:env(safe-area-inset-bottom)}
+header{background:#0b5cad;color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
+header a.home{color:#fff;text-decoration:none;font-size:14px;font-weight:600;display:inline-block;margin-bottom:4px}
+header h1{margin:0;font-size:18px}
+#net{font-size:12px;opacity:.9;margin-top:3px}
+#net.off{color:#ffd27a}
+main{padding:12px;max-width:820px;margin:auto}
+section{background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px;color:#0b5cad}
+h3{font-size:15px;margin:0}
+label,.lab{display:block;font-size:14px;margin:10px 0 4px;color:#444}
+input,textarea,select{width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;font-family:inherit;background:#fff}
+input[type=file]{padding:12px;background:#fafafa}
+button{font:inherit;border-radius:8px;cursor:pointer}
+.btn{display:block;width:100%;background:#0b5cad;color:#fff;border:0;padding:13px;font-size:16px;margin-top:10px}
+.btn.sec{background:#fff;color:#0b5cad;border:1px solid #0b5cad}
+.btn.small{width:auto;display:inline-block;padding:8px 12px;font-size:14px;margin:6px 6px 0 0;background:#fff;color:#0b5cad;border:1px solid #0b5cad}
+.btn.small.danger{color:#b00020;border-color:#b00020}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #bbb;background:#fafafa;color:#333;padding:8px 12px;font-size:14px;border-radius:999px}
+.chip[aria-pressed="true"]{background:#0b5cad;border-color:#0b5cad;color:#fff}
+.seg{display:inline-flex;border:1px solid #0b5cad;border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;background:#fff;color:#0b5cad;padding:8px 14px;font-size:14px}
+.seg button+button{border-left:1px solid #0b5cad}
+.seg button[aria-pressed="true"]{background:#0b5cad;color:#fff}
+.res{border:1px solid #ccd6e0;border-left:6px solid var(--c,#0b5cad);border-radius:10px;padding:10px 12px;margin-top:10px;background:#fbfcfd}
+.res .head{display:flex;align-items:center;gap:8px}
+.dot{width:14px;height:14px;border-radius:50%;background:var(--c);flex:0 0 auto;border:1px solid rgba(0,0,0,.15)}
+.sub{border-top:1px dashed #ccd6e0;margin-top:10px;padding-top:2px}
+.hint{font-size:13px;color:#666;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.card{border:1px solid #ddd;border-radius:10px;padding:6px}
+.card img{width:100%;height:110px;object-fit:cover;border-radius:6px;display:block}
+.card input[type=text]{font-size:13px;padding:6px;margin-top:6px}
+.row{display:flex;gap:4px;margin-top:6px}
+.row button{flex:1;padding:7px 0;font-size:14px;border:1px solid #bbb;background:#fafafa}
+.row button.del{color:#b00020}
+.item{border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:8px}
+.small-txt{font-size:13px;color:#555;margin-top:3px}
+.msg{font-size:14px;margin-top:10px;color:#0a6b2c;min-height:18px}
+.msg.err{color:#b00020}
+details summary{cursor:pointer;font-weight:600;color:#0b5cad}
+.edit-banner{background:#fff3cd;border:1px solid #e6c65c;color:#6b5200;border-radius:8px;padding:8px 10px;font-size:14px;margin-bottom:10px}
+@media (max-width:520px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="index.html#terrain">← Accueil</a>
+  <h1>Marquage-piquetage</h1>
+  <div id="net"></div>
+</header>
+
+<main>
+<div class="edit-banner" id="editBanner" hidden></div>
+
+<section>
+  <h2>1. Informations générales</h2>
+  <div class="two">
+    <div><label for="gu">Référence Guichet Unique (DT/DICT)</label><input id="gu" data-f="gu" placeholder="Ex : 2026120345678D"></div>
+    <div><label for="date">Date</label><input id="date" type="date" data-f="date"></div>
+    <div><label for="entreprise">Entreprise</label><input id="entreprise" data-f="entreprise"></div>
+    <div><label for="valideur">Nom du valideur</label><input id="valideur" data-f="valideur"></div>
+    <div><label for="affaire">N° affaire Enedis</label><input id="affaire" data-f="affaire" placeholder="Ex : DB25/1234"></div>
+    <div><label for="libelle">Libellé de l'affaire</label><input id="libelle" data-f="libelle" placeholder="Ex : Renouvellement BT rue des Lilas"></div>
+  </div>
+  <label for="email">E-mail du destinataire (facultatif)</label>
+  <input id="email" type="email" data-f="email" placeholder="Laisse vide pour seulement télécharger le PDF">
+</section>
+
+<section>
+  <h2>2. Qualification</h2>
+  <label for="localisation">Localisation du chantier</label>
+  <input id="localisation" data-f="localisation" placeholder="Adresse, commune">
+  <span class="lab">Régime DT/DICT</span>
+  <div class="seg" data-single="regime"><button type="button" data-v="Conjointe">Conjointe</button><button type="button" data-v="Disjointe">Disjointe</button></div>
+  <span class="lab">Éléments utilisés pour réaliser le marquage</span>
+  <div class="chips" data-multi="elements"></div>
+  <span class="lab">Nature des travaux</span>
+  <div class="chips" data-multi="travaux"></div>
+  <div id="wAutre" hidden><label for="travauxAutre">Autres travaux : précise</label><input id="travauxAutre" data-f="travauxAutre"></div>
+</section>
+
+<section>
+  <h2>3. Réseaux et exploitants</h2>
+  <div class="hint" style="margin-top:0">Touche les réseaux présents sur l'emprise : une fiche s'ouvre pour chacun.</div>
+  <div class="chips" id="resChips" style="margin-top:8px"></div>
+  <div id="resCards"></div>
+</section>
+
+<section>
+  <h2>4. Photos</h2>
+  <input id="files" type="file" accept="image/*" multiple capture="environment">
+  <div class="small-txt" id="count">Aucune photo</div>
+  <div class="grid" id="grid"></div>
+</section>
+
+<section>
+  <h2>5. Commentaires</h2>
+  <label for="commentaire">Commentaire</label>
+  <textarea id="commentaire" data-f="commentaire" rows="3"></textarea>
+  <label for="auteur">Auteur</label>
+  <input id="auteur" data-f="auteur">
+  <button class="btn" id="save">Enregistrer l'attestation</button>
+  <button class="btn sec" id="reset">Nouvelle attestation (vider le formulaire)</button>
+  <div class="msg" id="msg1"></div>
+</section>
+
+<section>
+  <h2>6. Mes attestations</h2>
+  <div class="small-txt" id="pending"></div>
+  <div id="list" style="margin-top:8px"></div>
+  <button class="btn sec" id="syncNow">Envoyer maintenant</button>
+  <div class="msg" id="msg2"></div>
+</section>
+
+<section>
+  <details>
+    <summary>Réglages d'envoi</summary>
+    <label for="endpoint">Adresse d'envoi (la même que pour le rapport photo)</label>
+    <input id="endpoint" placeholder="https://script.google.com/.../exec">
+    <button class="btn sec" id="saveUrl">Enregistrer l'adresse</button>
+    <div class="small-txt" style="margin-top:8px">Adresse du script Google Apps Script (fin en /exec). Elle est commune au rapport photo et au marquage-piquetage.</div>
+  </details>
+</section>
+</main>
+<script src="pdf.js"></script>
+<script src="mp.js"></script>
+</body>
+</html>
