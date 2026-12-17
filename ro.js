@@ -143,14 +143,12 @@ function schemaPrims(W, D = S, rowH0 = 80) {
       let ts = fs - 1.5; while (ts > 4.5 && pdfTextWidth(p.type, ts) > bw - 6) ts -= 0.5;
       P.texts.push({ x, y: y + 10, size: ts, text: p.type, anchor: 'middle', color: [0.35, 0.35, 0.35] });
     }
-    if (p.terre) {   // symbole de mise à la terre : liaison, pied en diagonale, 4 traits parallèles de longueur décroissante
-      const G = [0, 0, 0], xr = x + bw / 2, yb = y + bh / 2, k = 0.068, ox = xr + 4, oy = yb + 15;
+    if (p.terre) {   // symbole de mise à la terre accroché au coin bas droit : pied en diagonale, 4 traits de longueur décroissante
+      const G = [0, 0, 0], k = 0.068, ox = x + bw / 2, oy = y + bh / 2;
       const seg = (a, b, c, d) => P.lines.push({ x1: ox + a * k, y1: oy + b * k, x2: ox + c * k, y2: oy + d * k, color: G, w: 1.5 });
-      P.lines.push({ x1: xr - 10, y1: yb, x2: xr - 10, y2: oy, color: G, w: 1.5 });
-      P.lines.push({ x1: xr - 10, y1: oy, x2: ox - 3, y2: oy, color: G, w: 1.5 });
-      seg(0, 0, 70, -100);                                     // pied
-      seg(-50, -200, 205, -15); seg(5, -230, 215, -70);        // traits longs
-      seg(75, -245, 210, -145); seg(150, -255, 195, -215);     // traits courts
+      seg(0, 0, 70, 100);                                      // pied, depuis le coin
+      seg(-50, 200, 205, 15); seg(5, 230, 215, 70);            // traits longs
+      seg(75, 245, 210, 145); seg(150, 255, 195, 215);         // traits courts
     }
     const lab = wrap(sitText(p), colW - 6, fs).slice(0, 2);
     lab.forEach((ln, i) => P.texts.push({ x, y: y - bh / 2 - 5 - (lab.length - 1 - i) * (fs + 1.5), size: fs, text: ln, anchor: 'middle' }));
