@@ -17,11 +17,11 @@ function doPost(e) {
     const meta = data.meta || {};
     if (!meta.email) throw new Error('adresse e-mail manquante');
 
-    const pdf = Utilities.newBlob(
-      Utilities.base64Decode(data.pdfBase64),
-      'application/pdf',
-      data.fileName || 'dossier.pdf'
-    );
+    // Plusieurs fichiers (remise d'ouvrage) ou un seul (rapport photo, marquage-piquetage).
+    const fichiers = (data.attachments && data.attachments.length)
+      ? data.attachments
+      : [{ fileName: data.fileName || 'dossier.pdf', pdfBase64: data.pdfBase64 }];
+    const pdfs = fichiers.map(f => Utilities.newBlob(Utilities.base64Decode(f.pdfBase64), 'application/pdf', f.fileName || 'dossier.pdf'));
 
     const titre = meta.titre || 'Dossier de photos';
     const sujet = titre + ' – ' + (meta.chantier || '') + (meta.ref ? ' – ' + meta.ref : '');
@@ -33,7 +33,7 @@ function doPost(e) {
       'Référence : ' + (meta.ref || '') + '\n' +
       'Adresse : ' + (meta.adresse || '') + '\n' +
       'Date : ' + (meta.date || '') + '\n' +
-      'Nombre de photos : ' + (meta.nbPhotos || 0) + '\n\n' +
+      (meta.nbPhotos ? 'Nombre de photos : ' + meta.nbPhotos + '\n' : '') + '\n' +
       (meta.obs ? 'Observations : ' + meta.obs + '\n\n' : '') +
       'Cordialement.';
 
@@ -41,7 +41,7 @@ function doPost(e) {
       to: meta.email,
       subject: sujet,
       body: corps,
-      attachments: [pdf]
+      attachments: pdfs
     });
 
     return ContentService.createTextOutput(JSON.stringify({ ok: true }))

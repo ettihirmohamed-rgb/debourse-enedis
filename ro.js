@@ -666,6 +666,10 @@ setInterval(() => { if (navigator.onLine) syncAll(); }, 60000);
 
 // ---------- démarrage ----------
 (async function () {
+  if (typeof pdfTextWidth !== 'function' || typeof buildPdf !== 'function') {   // pdf.js ancien ou absent sur le serveur
+    document.querySelector('main').insertAdjacentHTML('afterbegin', '<div class="edit-banner" style="background:#fde2e1;border-color:#e08b85;color:#8a1c14">Le fichier <b>pdf.js</b> du site n’est pas à jour : le schéma, l’aperçu et les PDF ne peuvent pas fonctionner. Redépose le fichier pdf.js du dossier site-ensio sur GitHub.</div>');
+    return;
+  }
   const d = readJSON(DRAFT_KEY);
   S = d && d.S ? Object.assign(blank(), d.S) : blank();
   editId = d && d.editId || null;
