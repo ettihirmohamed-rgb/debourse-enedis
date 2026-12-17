@@ -7,7 +7,7 @@ const SIG_KEY = 'ensio-ro-signature';
 const LOGO_KEY = 'ensio-logo';          // absent = logo ENSIO, 'none' = sans logo, sinon image importée
 
 const SITUATIONS = ['Étiqueté', 'Raccordé', 'En attente', 'Épanoui', 'Capoté'];
-const TYPES = ['ECP2D', 'ECP3D', 'REMBT 300', 'REMBT 450', 'REMBT 600', 'C4', 'BJ'];
+const TYPES = ['ECP2D', 'ECP3D', 'REMBT 300', 'REMBT 450', 'REMBT 600', 'C4 TYPE 1', 'C4 TYPE 2', 'CIBE TYPE 1', 'CIBE TYPE 2', 'FC', 'BJ'];
 const CABLES = ['BT 3*95 AL', 'BT 3*150 AL', 'BT 3*240 AL', 'Brt 2*35 AL', 'Brt 2*35 Cu', 'Brt 4*35 AL', 'Brt 4*35 Cu', 'T70', 'T150'];
 
 let S = null, editId = null, db = null, syncing = false;
@@ -55,8 +55,8 @@ function sitText(p) {
 }
 function art(type) {
   if (!type) return '';
-  if (/^(rembt|bj\b|boîte|boite|remontée|jonction|niche|borne|grille|armoire)/i.test(type)) return 'la ';
-  if (/^(ecp|c4\b|coffret|poste|support|pied|câble|cable|fausse)/i.test(type)) return 'le ';
+  if (/^(rembt|bj\b|fc\b|fausse|boîte|boite|remontée|jonction|niche|borne|grille|armoire)/i.test(type)) return 'la ';
+  if (/^(ecp|c4\b|cibe|coffret|poste|support|pied|câble|cable)/i.test(type)) return 'le ';
   return '';
 }
 function pointName(p) { return p ? `${p.type ? art(p.type) + p.type + ' ' : ''}« ${p.rep || '?'} »` : '« ? »'; }
@@ -111,6 +111,10 @@ function schemaPrims(W, D = S, rowH0 = 80) {
     const a = L.pos[t.de], b = L.pos[t.vers]; if (!a || !b || t.de === t.vers) return;
     let segX1, segX2, segY;
     const pb = D.points.find(p => p.id === t.vers), attente = !!(pb && pb.sit.includes('En attente')) && b.col > a.col;
+    const pa = D.points.find(p => p.id === t.de), attenteA = !!(pa && pa.sit.includes('En attente')) && b.col > a.col;
+    // départ d'un point en attente : le câble s'arrête avant la boîte de départ et s'ouvre en 3 branches vers elle
+    const forkH = (x1, y1) => { const xs = x1 + 16; [-7, 0, 7].forEach(d => P.lines.push({ x1: xs, y1, x2: x1 + 3, y2: y1 + d })); return xs; };
+    const forkV = (x0, y1) => { const ys = y1 + 16; [-7, 0, 7].forEach(d => P.lines.push({ x1: x0, y1: ys, x2: x0 + d, y2: y1 + 3 })); return ys; };
     const fork = (x2, y2) => {   // câble en attente : il s'arrête avant la boîte et s'ouvre en 3 branches
       const xe = x2 - 16;
       [-7, 0, 7].forEach(d => P.lines.push({ x1: xe, y1: y2, x2: x2 - 3, y2: y2 + d }));
@@ -118,12 +122,12 @@ function schemaPrims(W, D = S, rowH0 = 80) {
     };
     if (a.row === b.row || b.col <= a.col) {
       const x1 = cx(a.col) + (b.col > a.col ? bw / 2 : 0), y1 = cy(a.row), x2 = cx(b.col) - (b.col > a.col ? bw / 2 : 0), y2 = cy(b.row);
-      const xe = attente ? fork(x2, y2) : x2;
-      P.lines.push({ x1, y1, x2: xe, y2 }); segX1 = x1; segX2 = x2; segY = Math.max(y1, y2);
+      const xe = attente ? fork(x2, y2) : x2, xs = attenteA ? forkH(x1, y1) : x1;
+      P.lines.push({ x1: xs, y1, x2: xe, y2 }); segX1 = x1; segX2 = x2; segY = Math.max(y1, y2);
     } else {
       const x0 = cx(a.col), y1 = cy(a.row) + bh / 2, y2 = cy(b.row), x2 = cx(b.col) - bw / 2;
-      const xe = attente ? fork(x2, y2) : x2;
-      P.lines.push({ x1: x0, y1, x2: x0, y2 }); P.lines.push({ x1: x0, y1: y2, x2: xe, y2 });
+      const xe = attente ? fork(x2, y2) : x2, ys = attenteA ? forkV(x0, y1) : y1;
+      P.lines.push({ x1: x0, y1: ys, x2: x0, y2 }); P.lines.push({ x1: x0, y1: y2, x2: xe, y2 });
       segX1 = x0; segX2 = x2; segY = y2;
     }
     if (t.cable) {
@@ -139,13 +143,14 @@ function schemaPrims(W, D = S, rowH0 = 80) {
       let ts = fs - 1.5; while (ts > 4.5 && pdfTextWidth(p.type, ts) > bw - 6) ts -= 0.5;
       P.texts.push({ x, y: y + 10, size: ts, text: p.type, anchor: 'middle', color: [0.35, 0.35, 0.35] });
     }
-    if (p.terre) {
-      const G = [0.18, 0.6, 0.25], x0 = x + bw / 2 - 5, y0 = y + bh / 2, dx = 0.78, dy = 0.62, nx = 0.62, ny = -0.78;
-      P.lines.push({ x1: x0, y1: y0, x2: x0 + 9 * dx, y2: y0 + 9 * dy, color: G, w: 1.6 });
-      [0, 3.2, 6.4].forEach((k, i) => {
-        const c = [x0 + (9 + k) * dx, y0 + (9 + k) * dy], L2 = 5.5 - i * 0.8;
-        P.lines.push({ x1: c[0] - nx * L2, y1: c[1] - ny * L2, x2: c[0] + nx * L2, y2: c[1] + ny * L2, color: G, w: 1.8 });
-      });
+    if (p.terre) {   // symbole de mise à la terre : liaison, pied en diagonale, 4 traits parallèles de longueur décroissante
+      const G = [0, 0, 0], xr = x + bw / 2, yb = y + bh / 2, k = 0.068, ox = xr + 4, oy = yb + 15;
+      const seg = (a, b, c, d) => P.lines.push({ x1: ox + a * k, y1: oy + b * k, x2: ox + c * k, y2: oy + d * k, color: G, w: 1.5 });
+      P.lines.push({ x1: xr - 10, y1: yb, x2: xr - 10, y2: oy, color: G, w: 1.5 });
+      P.lines.push({ x1: xr - 10, y1: oy, x2: ox - 3, y2: oy, color: G, w: 1.5 });
+      seg(0, 0, 70, -100);                                     // pied
+      seg(-50, -200, 205, -15); seg(5, -230, 215, -70);        // traits longs
+      seg(75, -245, 210, -145); seg(150, -255, 195, -215);     // traits courts
     }
     const lab = wrap(sitText(p), colW - 6, fs).slice(0, 2);
     lab.forEach((ln, i) => P.texts.push({ x, y: y - bh / 2 - 5 - (lab.length - 1 - i) * (fs + 1.5), size: fs, text: ln, anchor: 'middle' }));
@@ -174,7 +179,7 @@ function renderPoints() {
       <div><label>Type d'ouvrage<input data-pf="type" value="${esc(p.type)}" placeholder="Ex : REMBT 300 (modifiable)"></label></div></div>
       <div class="chips" style="margin-top:6px">${TYPES.map(t => `<button type="button" class="chip mini" data-act="type" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <label style="display:flex;align-items:center;margin-top:10px"><input type="checkbox" data-pf="pose"${p.pose ? ' checked' : ''}>Ouvrage posé dans ce chantier (ajoute « Pose d’un … » à la consistance)</label>
-      <label style="display:flex;align-items:center;margin-top:8px"><input type="checkbox" data-pf="terre"${p.terre ? ' checked' : ''}>Mise à la terre (symbole vert sur le schéma, repère ajouté au tableau des terres)</label>
+      <label style="display:flex;align-items:center;margin-top:8px"><input type="checkbox" data-pf="terre"${p.terre ? ' checked' : ''}>Mise à la terre (symbole sur le schéma, repère ajouté au tableau des terres)</label>
       <span class="lab">Situation du câble à ce point</span>
       <div class="chips">${SITUATIONS.map(s => `<button type="button" class="chip" data-act="sit" data-v="${esc(s)}" aria-pressed="${p.sit.includes(s)}">${esc(s)}</button>`).join('')}</div>
       <label>Texte affiché sur le schéma (modifiable)<input data-pf="label" value="${esc(sitText(p))}"></label>
