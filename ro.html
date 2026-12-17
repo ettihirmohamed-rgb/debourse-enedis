@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ENSIO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-ensio.svg" type="image/svg+xml">
+<title>Remise d'ouvrage – ENSIO</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#f4f5f7;color:#222;padding-bottom:env(safe-area-inset-bottom)}
+header{background:#0b5cad;color:#fff;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));position:sticky;top:0;z-index:5}
+header a.home{color:#fff;text-decoration:none;font-size:14px;font-weight:600;display:inline-block;margin-bottom:4px}
+header h1{margin:0;font-size:18px}
+#net{font-size:12px;opacity:.9;margin-top:3px}
+#net.off{color:#ffd27a}
+main{padding:12px;max-width:860px;margin:auto}
+section{background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px;color:#0b5cad}
+h3{font-size:15px;margin:0}
+label,.lab{display:block;font-size:14px;margin:10px 0 4px;color:#444}
+input,textarea,select{width:100%;padding:10px;font-size:16px;border:1px solid #bbb;border-radius:8px;font-family:inherit;background:#fff}
+input[type=checkbox]{width:auto;margin:0 6px 0 0;transform:scale(1.2)}
+button{font:inherit;border-radius:8px;cursor:pointer}
+.btn{display:block;width:100%;background:#0b5cad;color:#fff;border:0;padding:13px;font-size:16px;margin-top:10px}
+.btn.sec{background:#fff;color:#0b5cad;border:1px solid #0b5cad}
+.btn.small{width:auto;display:inline-block;padding:8px 12px;font-size:14px;margin:6px 6px 0 0;background:#fff;color:#0b5cad;border:1px solid #0b5cad}
+.btn.small.danger{color:#b00020;border-color:#b00020}
+.btn.small.fill{background:#0b5cad;color:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #bbb;background:#fafafa;color:#333;padding:7px 11px;font-size:14px;border-radius:999px}
+.chip.mini{padding:4px 9px;font-size:12.5px;color:#0b5cad;border-color:#9db9d6;background:#f3f7fb}
+.chip[aria-pressed="true"]{background:#0b5cad;border-color:#0b5cad;color:#fff}
+.seg{display:inline-flex;border:1px solid #0b5cad;border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0;background:#fff;color:#0b5cad;padding:8px 14px;font-size:14px}
+.seg button+button{border-left:1px solid #0b5cad}
+.seg button[aria-pressed="true"]{background:#0b5cad;color:#fff}
+.box{border:1px solid #ccd6e0;border-left:6px solid #0b5cad;border-radius:10px;padding:10px 12px;margin-top:10px;background:#fbfcfd}
+.box.tr{border-left-color:#2e75b6}
+.box .head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.hint{font-size:13px;color:#666;margin-top:4px}
+.schema{border:1px solid #ccd6e0;border-radius:10px;background:#fff;overflow-x:auto;margin-top:8px;padding:6px}
+.schema svg{display:block;min-width:520px;width:100%;height:auto;font-family:Helvetica,Arial,sans-serif}
+.terre{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end;margin-top:6px}
+.terre .x{border:0;background:none;color:#b00020;font-size:20px;padding:8px}
+.item{border:1px solid #ddd;border-radius:10px;padding:10px;margin-bottom:8px}
+.small-txt{font-size:13px;color:#555;margin-top:3px}
+.msg{font-size:14px;margin-top:10px;color:#0a6b2c;min-height:18px}
+.msg.err{color:#b00020}
+details summary{cursor:pointer;font-weight:600;color:#0b5cad}
+.edit-banner{background:#fff3cd;border:1px solid #e6c65c;color:#6b5200;border-radius:8px;padding:8px 10px;font-size:14px;margin-bottom:10px}
+.prev{display:flex;align-items:center;gap:10px;margin-top:8px;min-height:40px}
+.prev img{max-height:60px;max-width:180px;border:1px solid #ddd;border-radius:6px;background:#fff}
+.s2{display:block}
+@media (min-width:1000px){
+  main{max-width:1240px}
+  .s2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:16px;align-items:start}
+  .s2view{position:sticky;top:90px}
+  .fab{display:none}
+}
+.fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:6;background:#0b5cad;color:#fff;border:0;border-radius:999px;padding:12px 16px;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.pv{position:fixed;inset:0;z-index:20;background:#5b6470;display:flex;flex-direction:column}
+.pv[hidden]{display:none}
+.pv-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0b5cad;color:#fff;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top))}
+.pv-bar .btn.small{margin:0}
+.pv-tabs{align-self:center;margin:10px;background:#fff}
+.pv-pages{flex:1;overflow:auto;padding:0 10px 30px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.pv-page{width:100%;max-width:760px;box-shadow:0 2px 10px rgba(0,0,0,.35);background:#fff}
+.pv-page.land{max-width:1000px}
+.pv-page svg{display:block;width:100%;height:auto}
+.pv-num{color:#fff;font-size:13px;margin-bottom:8px}
+@media (max-width:560px){.two,.three{grid-template-columns:1fr}.terre{grid-template-columns:1fr 1fr}.terre .rep{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header>
+  <a class="home" href="index.html#terrain">← Accueil</a>
+  <h1>Remise d'ouvrage</h1>
+  <div id="net"></div>
+</header>
+
+<main>
+<div class="edit-banner" id="editBanner" hidden></div>
+
+<section>
+  <h2>1. Chantier</h2>
+  <div class="two">
+    <div><label for="affaire">N° d'affaire</label><input id="affaire" data-f="affaire" placeholder="Ex : DB25/074212"></div>
+    <div><label for="libelle">Libellé du chantier</label><input id="libelle" data-f="libelle" placeholder="Ex : C4 IRVE infrastructure recharge"></div>
+  </div>
+  <label for="adresse">Adresse du chantier</label>
+  <input id="adresse" data-f="adresse" placeholder="Ex : 162 chemin des Terres Douces – 34290 Espondeilhan">
+  <div class="three">
+    <div><label for="date">Date</label><input id="date" type="date" data-f="date"></div>
+    <div><label for="heure">Heure (facultatif)</label><input id="heure" type="time" data-f="heure"></div>
+    <div><label for="ville">Ville (attestation de continuité)</label><input id="ville" data-f="ville" placeholder="Ex : Montpellier"></div>
+  </div>
+  <div class="three">
+    <div><label for="prestataire">Prestataire travaux</label><input id="prestataire" data-f="prestataire"></div>
+    <div><label for="representant">Représenté par</label><input id="representant" data-f="representant" placeholder="Ex : M. BRETON"></div>
+    <div><label for="intervenant">Intervenant (transmis par)</label><input id="intervenant" data-f="intervenant" placeholder="Ex : M. ETTIHIR"></div>
+  </div>
+  <label for="email">E-mail du destinataire (facultatif)</label>
+  <input id="email" type="email" data-f="email" placeholder="Laisse vide pour seulement télécharger les fichiers">
+</section>
+
+<section>
+  <h2>2. Schéma du réseau</h2>
+  <div class="hint" style="margin-top:0">Ajoute les points (coffrets, REMBT…), puis les câbles entre eux. Pour une dérivation, branche un deuxième câble depuis le même point. Le schéma se dessine tout seul en dessous.</div>
+  <div class="s2">
+    <div class="s2form">
+      <div id="points"></div>
+      <button class="btn small fill" type="button" id="addPoint">+ Ajouter un point</button>
+      <div id="troncons"></div>
+      <button class="btn small" type="button" id="addTr">+ Ajouter un câble entre deux points</button>
+    </div>
+    <div class="s2view">
+      <span class="lab">Schéma en direct (tel qu'il sera sur l'attestation d'achèvement)</span>
+      <div class="schema" id="schema"></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3. Attestation d'achèvement</h2>
+  <label for="consistance">Consistance des travaux (rédigée d'après le schéma, modifiable)</label>
+  <textarea id="consistance" rows="5"></textarea>
+  <button class="btn small" type="button" id="regen">Rédiger de nouveau d'après le schéma</button>
+  <div class="hint" id="consHint"></div>
+  <span class="lab">Précise</span>
+  <div class="seg" id="achev"><button type="button" data-v="acheve">Travaux complètement achevés</button><button type="button" data-v="reste">Des travaux restent à exécuter</button></div>
+  <div id="wRestants" hidden><label for="restants">Travaux restant à exécuter</label><textarea id="restants" data-f="restants" rows="2"></textarea></div>
+</section>
+
+<section>
+  <h2>4. Continuité</h2>
+  <div class="hint" style="margin-top:0">Le tableau reprend les câbles du schéma. Ajoute une observation sur un câble dans sa fiche (section 2) si besoin.</div>
+  <span class="lab">Résultat de la continuité</span>
+  <div class="seg" id="contin"><button type="button" data-v="OK">OK</button><button type="button" data-v="Non conforme">Non conforme</button></div>
+</section>
+
+<section>
+  <h2>5. Tableau des terres</h2>
+  <div id="terres"></div>
+  <button class="btn small" type="button" id="addTerre">+ Ajouter une mesure de terre</button>
+</section>
+
+<section>
+  <h2>6. Enregistrer</h2>
+  <button class="btn sec" id="btnPreview" type="button">Aperçu des 3 documents (vérifier avant d'enregistrer)</button>
+  <button class="btn" id="save">Enregistrer la remise d'ouvrage</button>
+  <button class="btn sec" id="reset">Nouvelle remise d'ouvrage (vider le formulaire)</button>
+  <div class="msg" id="msg1"></div>
+</section>
+
+<section>
+  <h2>7. Mes remises d'ouvrage</h2>
+  <div class="small-txt" id="pending"></div>
+  <div id="list" style="margin-top:8px"></div>
+  <button class="btn sec" id="syncNow">Envoyer maintenant</button>
+  <div class="msg" id="msg2"></div>
+</section>
+
+<section>
+  <details id="setBox">
+    <summary>Réglages : signature, logo, envoi</summary>
+    <span class="lab">Signature sur les documents</span>
+    <div class="seg" id="sigMode"><button type="button" data-v="nom">Mon nom écrit</button><button type="button" data-v="image">Mon image de signature</button></div>
+    <div id="wSigNom"><label for="sigName">Nom écrit en signature</label><input id="sigName" placeholder="Ex : DUPONT MARTIN"></div>
+    <div id="wSigImg" hidden>
+      <label for="sigFile">Importer l'image de ma signature (photo ou scan)</label>
+      <input id="sigFile" type="file" accept="image/*">
+      <div class="prev" id="sigPrev"></div>
+      <div class="hint">L'image est enregistrée sur cet appareil uniquement, dans ce navigateur.</div>
+    </div>
+    <span class="lab">Logo en haut des documents</span>
+    <div class="prev" id="logoPrev"></div>
+    <button class="btn small" type="button" id="logoDefault">Utiliser le logo ENSIO</button>
+    <label class="btn small" for="logoFile" style="display:inline-block;margin:6px 6px 0 0">Importer un autre logo</label>
+    <input id="logoFile" type="file" accept="image/*" hidden>
+    <button class="btn small danger" type="button" id="logoNone">Sans logo</button>
+    <label for="endpoint" style="margin-top:14px">Adresse d'envoi (la même que pour le rapport photo)</label>
+    <input id="endpoint" placeholder="https://script.google.com/.../exec">
+    <button class="btn sec" id="saveUrl">Enregistrer l'adresse</button>
+    <div class="msg" id="msg3"></div>
+  </details>
+</section>
+</main>
+<button type="button" id="goSchema" class="fab">Voir le schéma</button>
+
+<div id="preview" class="pv" hidden role="dialog" aria-modal="true" aria-labelledby="pvTitle">
+  <div class="pv-bar">
+    <strong id="pvTitle">Aperçu</strong>
+    <button type="button" class="btn small" id="pvClose">Fermer</button>
+  </div>
+  <div class="pv-tabs seg" id="pvTabs"></div>
+  <div class="pv-pages" id="pvPages"></div>
+</div>
+
+<script src="pdf.js"></script>
+<script src="ro.js"></script>
+</body>
+</html>

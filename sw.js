@@ -1,7 +1,7 @@
 // Service worker ENSIO : l'appli démarre et fonctionne hors ligne.
 // Change le numéro de version à chaque mise à jour des fichiers pour que les téléphones la récupèrent.
-const CACHE = 'ensio-v1';
-const ASSETS = ['./', './index.html', './photo.html', './mp.html', './debourse.html', './app.js', './mp.js', './pdf.js',
+const CACHE = 'ensio-v5';
+const ASSETS = ['./', './index.html', './photo.html', './mp.html', './ro.html', './debourse.html', './app.js', './mp.js', './ro.js', './pdf.js', './logo-ensio.jpg',
   './manifest.webmanifest', './icon.svg', './icon-ensio.svg'];
 
 self.addEventListener('install', e => {
