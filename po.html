@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ENSIO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-ensio.svg" type="image/svg+xml">
+<link rel="stylesheet" href="forms.css">
+<title>Processus opératoire TST – ENSIO</title>
+</head>
+<body>
+<header>
+  <a class="home" href="index.html">← Accueil</a>
+  <h1>Processus opératoire TST</h1>
+  <div id="net"></div>
+</header>
+
+<main>
+<div class="edit-banner" id="editBanner" hidden></div>
+
+<section>
+  <h2>1. Dossier</h2>
+  <div class="two">
+    <div><label for="dossier">Dossier N°</label><input id="dossier" data-f="dossier" placeholder="Ex : DB25/074088"></div>
+    <div><label for="date">Date</label><input id="date" type="date" data-f="date"></div>
+  </div>
+  <label for="nom">Nom du dossier</label>
+  <input id="nom" data-f="nom" placeholder="Ex : MOC/ALIM BT C5 COMPLEXE – GOUCHET – ESPONDEILHAN">
+  <div class="two">
+    <div><label for="adresse">Adresse</label><input id="adresse" data-f="adresse"></div>
+    <div><label for="commune">Commune</label><input id="commune" data-f="commune" placeholder="Ex : 34290 ESPONDEILHAN"></div>
+    <div><label for="tel">Téléphone</label><input id="tel" type="tel" data-f="tel"></div>
+    <div><label for="gps">Point GPS (lien)</label><input id="gps" data-f="gps" placeholder="Lien Google Maps ou coordonnées"></div>
+  </div>
+  <button class="btn small" type="button" id="btnGps">Prendre ma position actuelle</button>
+  <a class="btn small" id="openGps" href="#" target="_blank" rel="noopener" hidden>Ouvrir le point GPS</a>
+  <div class="hint" id="gpsHint"></div>
+</section>
+
+<section>
+  <h2>2. Chantier TST</h2>
+  <label for="libelle">Libellé du chantier (reprend le nom du dossier si vide)</label>
+  <input id="libelle" data-f="libelle">
+  <label for="typeTst">Type de chantier TST</label>
+  <input id="typeTst" data-f="typeTst">
+  <div class="chips" style="margin-top:6px" id="typeChips"></div>
+</section>
+
+<section>
+  <h2>3. Phases de travail</h2>
+  <div class="hint" style="margin-top:0">Pour chaque phase, choisis « Phase TST » ou « Hors tension ». Tu peux modifier le texte, changer l'ordre, supprimer ou ajouter des phases.</div>
+  <div id="phases"></div>
+  <button class="btn small fill" type="button" id="addPhase">+ Ajouter une phase</button>
+  <button class="btn small" type="button" id="resetPhases">Remettre les phases types (raccordement REMBT)</button>
+</section>
+
+<section>
+  <h2>4. Commentaires</h2>
+  <textarea id="commentaires" data-f="commentaires" rows="3"></textarea>
+  <label for="email">E-mail du destinataire (facultatif)</label>
+  <input id="email" type="email" data-f="email" placeholder="Laisse vide pour seulement télécharger le PDF">
+</section>
+
+<section>
+  <h2>5. Enregistrer</h2>
+  <button class="btn sec" id="btnPreview" type="button">Aperçu du document (vérifier avant d'enregistrer)</button>
+  <button class="btn" id="save" type="button">Enregistrer le processus opératoire</button>
+  <button class="btn sec" id="reset" type="button">Nouveau processus opératoire (vider le formulaire)</button>
+  <div class="msg" id="msg1"></div>
+</section>
+
+<section>
+  <h2>6. Mes processus opératoires</h2>
+  <div class="small-txt" id="pending"></div>
+  <div id="list" style="margin-top:8px"></div>
+  <button class="btn sec" id="syncNow" type="button">Envoyer maintenant</button>
+  <div class="msg" id="msg2"></div>
+</section>
+
+<section>
+  <details>
+    <summary>Réglages d'envoi</summary>
+    <label for="endpoint">Adresse d'envoi (la même que pour les autres documents)</label>
+    <input id="endpoint" placeholder="https://script.google.com/.../exec">
+    <button class="btn sec" id="saveUrl" type="button">Enregistrer l'adresse</button>
+  </details>
+</section>
+</main>
+<script src="pdf.js"></script>
+<script src="common.js"></script>
+<script src="po.js"></script>
+</body>
+</html>

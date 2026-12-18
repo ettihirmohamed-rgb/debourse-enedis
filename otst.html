@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b5cad">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ENSIO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-ensio.svg" type="image/svg+xml">
+<link rel="stylesheet" href="forms.css">
+<title>OTST – ENSIO</title>
+</head>
+<body>
+<header>
+  <a class="home" href="index.html">← Accueil</a>
+  <h1>OTST – ENSIO SUD</h1>
+  <div id="net"></div>
+</header>
+
+<main>
+<div class="edit-banner" id="editBanner" hidden></div>
+
+<section>
+  <h2>1. Intervention et dossier</h2>
+  <div class="two">
+    <div><label for="date">Date d'intervention</label><input id="date" type="date" data-f="date"></div>
+    <div><label for="dlr">D.L.R.</label><input id="dlr" data-f="dlr"></div>
+  </div>
+  <label for="service">Service</label>
+  <input id="service" data-f="service">
+  <div class="two">
+    <div><label for="dossier">N° dossier</label><input id="dossier" data-f="dossier" placeholder="Ex : DB25/073672"></div>
+    <div><label for="nom">Nom du dossier</label><input id="nom" data-f="nom" placeholder="Ex : ALIM BT C4 FOYER RURAL"></div>
+    <div><label for="adresse">Adresse</label><input id="adresse" data-f="adresse"></div>
+    <div><label for="commune">Commune</label><input id="commune" data-f="commune"></div>
+  </div>
+  <label for="precisions">Précisions (ligne libre sous le dossier)</label>
+  <input id="precisions" data-f="precisions">
+</section>
+
+<section>
+  <h2>2. Travaux et ATST</h2>
+  <label>Types de travaux</label>
+  <div class="chips" data-multi="types" id="typesBox"></div>
+  <div class="two">
+    <div>
+      <label>IPS / ITST</label>
+      <div class="chips" data-single="ips" id="ipsBox"></div>
+    </div>
+    <div><label for="atst">ATST n°</label><input id="atst" data-f="atst" placeholder="Ex : 26LRO628623-1"></div>
+  </div>
+  <label>Terrassement</label>
+  <div class="chips" data-single="terrassement" id="terBox"></div>
+</section>
+
+<section>
+  <h2>3. Informations et suivi</h2>
+  <label for="infos">Informations importantes</label>
+  <textarea id="infos" data-f="infos" rows="3"></textarea>
+  <label>Prévoir</label>
+  <div class="chips" data-multi="prevoir" id="prevBox"></div>
+  <input id="prevoirAutre" data-f="prevoirAutre" placeholder="Précise « Autre » (facultatif)" style="margin-top:6px">
+  <label for="suivi">Suivi du dossier</label>
+  <textarea id="suivi" data-f="suivi" rows="3"></textarea>
+</section>
+
+<section>
+  <h2>4. Analyse des risques</h2>
+  <label for="riskPick">Texte type</label>
+  <select id="riskPick"></select>
+  <label for="risques">Texte imprimé (modifiable)</label>
+  <textarea id="risques" rows="2"></textarea>
+  <div class="hint">Se met tout seul selon le premier type de travaux coché, tant que tu ne l'as pas modifié à la main.</div>
+</section>
+
+<section>
+  <h2>5. Installations concernées</h2>
+  <label class="check"><input type="checkbox" data-chk="posteOn"> Poste HTA/BT</label>
+  <input id="poste" data-f="poste" placeholder="Ex : ECOLE 34183P0003">
+  <label class="check"><input type="checkbox" data-chk="departOn"> Départ BT n°</label>
+  <input id="depart" data-f="depart">
+</section>
+
+<section>
+  <h2>6. Intervenants</h2>
+  <div class="two">
+    <div><label for="donneur">Donneur d'ordre et émetteur du document</label><input id="donneur" data-f="donneur"></div>
+    <div><label for="conducteur">Conducteur de travaux</label><input id="conducteur" data-f="conducteur"></div>
+  </div>
+  <label>Chargé(s) de travaux</label>
+  <div class="hint" style="margin-top:0">Touche un nom pour le cocher ou le décocher. Les noms ajoutés restent proposés la prochaine fois.</div>
+  <div class="names" id="chargesBox"></div>
+  <div class="addrow"><input id="newCharge" placeholder="Ajouter un nom (ex : MOUBARIK Abdellatif)" aria-label="Nouveau chargé de travaux"><button class="btn small fill" type="button" id="addCharge">Ajouter</button></div>
+  <label>Monteur(s)</label>
+  <div class="names" id="monteursBox"></div>
+  <div class="addrow"><input id="newMonteur" placeholder="Ajouter un nom (ex : NARET Anthony)" aria-label="Nouveau monteur"><button class="btn small fill" type="button" id="addMonteur">Ajouter</button></div>
+</section>
+
+<section>
+  <h2>7. Description et conséquences</h2>
+  <label>Description des travaux à réaliser</label>
+  <div class="chips" data-multi="description" id="descBox"></div>
+  <input id="descAutre" data-f="descAutre" placeholder="Autre travail (facultatif)" style="margin-top:6px">
+  <label class="check"><input type="checkbox" data-chk="dispoOn"> Dispositions particulières</label>
+  <input id="dispo" data-f="dispo" placeholder="Lesquelles ?">
+  <label>Modification du schéma d'exploitation</label>
+  <div class="chips" data-single="modifSchema" id="modBox"></div>
+  <label for="email">E-mail du destinataire (facultatif)</label>
+  <input id="email" type="email" data-f="email" placeholder="Laisse vide pour seulement télécharger le PDF">
+</section>
+
+<section>
+  <h2>8. Enregistrer</h2>
+  <button class="btn sec" id="btnPreview" type="button">Aperçu de l'OTST (vérifier avant d'enregistrer)</button>
+  <button class="btn" id="save" type="button">Enregistrer l'OTST</button>
+  <button class="btn sec" id="reset" type="button">Nouvel OTST (vider le formulaire)</button>
+  <div class="msg" id="msg1"></div>
+</section>
+
+<section>
+  <h2>9. Mes OTST</h2>
+  <div class="small-txt" id="pending"></div>
+  <div id="list" style="margin-top:8px"></div>
+  <button class="btn sec" id="syncNow" type="button">Envoyer maintenant</button>
+  <div class="msg" id="msg2"></div>
+</section>
+
+<section>
+  <details>
+    <summary>Réglages d'envoi</summary>
+    <label for="endpoint">Adresse d'envoi (la même que pour les autres documents)</label>
+    <input id="endpoint" placeholder="https://script.google.com/.../exec">
+    <button class="btn sec" id="saveUrl" type="button">Enregistrer l'adresse</button>
+  </details>
+</section>
+</main>
+<script src="pdf.js"></script>
+<script src="common.js"></script>
+<script src="otst.js"></script>
+</body>
+</html>

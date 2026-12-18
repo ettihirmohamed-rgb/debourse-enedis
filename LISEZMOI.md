@@ -52,3 +52,9 @@ Pour en profiter, recolle-le dans ton script Google et redéploie-le
 
 À chaque nouvelle version des fichiers, le numéro `CACHE` en haut de `sw.js` doit changer
 (ensio-v1, ensio-v2…) pour que les téléphones récupèrent la nouvelle version.
+
+## Processus opératoire TST et OTST (ajoutés le 18/12)
+- `po.html` + `po.js` : processus opératoire TST (dossier, GPS, type de chantier, phases TST / hors tension modifiables).
+- `otst.html` + `otst.js` : OTST ENSIO SUD (types de travaux, IPS/ITST, ATST, terrassement, risques, intervenants mémorisés).
+- `common.js` et `forms.css` : fichiers communs à ces deux formulaires.
+Les deux produisent un PDF (aperçu avant enregistrement), fonctionnent hors ligne et utilisent la même adresse d'envoi que les autres documents.
