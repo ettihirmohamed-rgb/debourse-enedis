@@ -12,7 +12,7 @@ const isOval = p => !!p && /^(bj\b|boîte de jonction|boite de jonction)/i.test(
 const exWord = p => art(p.type) === 'la ' ? 'existante' : 'existant';
 const isBP = p => !!p && /bout\s*perdu/i.test(p.type || '');
 const isSupport = t => /^(support|poteau)/i.test(String(t || '').trim());
-const typeShown = p => (p.type || '') + (p.ejas && isSupport(p.type) ? ' + EJAS' : '') + (p.exist ? ' ' + exWord(p) : '');
+const typeShown = p => (p.type || '') + (p.exist ? ' ' + exWord(p) : '') + (p.ejas && isSupport(p.type) ? ' + EJAS' : '');   // l'EJAS est toujours un travail neuf
 const CABLES = ['BT 3*95 AL', 'BT 3*150 AL', 'BT 3*240 AL', 'HTA 3*240 AL', 'Brt 2*35 AL', 'Brt 2*35 Cu', 'Brt 4*35 AL', 'Brt 4*35 Cu', 'T70', 'T150'];
 
 let S = null, editId = null, db = null, syncing = false;
