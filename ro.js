@@ -7,8 +7,13 @@ const SIG_KEY = 'ensio-ro-signature';
 const LOGO_KEY = 'ensio-logo';          // absent = logo ENSIO, 'none' = sans logo, sinon image importée
 
 const SITUATIONS = ['Étiqueté', 'Raccordé', 'En attente', 'Épanoui', 'Capoté'];
-const TYPES = ['ECP2D', 'ECP3D', 'REMBT 300', 'REMBT 450', 'REMBT 600', 'C4 TYPE 1', 'C4 TYPE 2', 'CIBE TYPE 1', 'CIBE TYPE 2', 'FC', 'BJ'];
-const CABLES = ['BT 3*95 AL', 'BT 3*150 AL', 'BT 3*240 AL', 'Brt 2*35 AL', 'Brt 2*35 Cu', 'Brt 4*35 AL', 'Brt 4*35 Cu', 'T70', 'T150'];
+const TYPES = ['ECP2D', 'ECP3D', 'REMBT 300', 'REMBT 450', 'REMBT 600', 'C4 TYPE 1', 'C4 TYPE 2', 'CIBE TYPE 1', 'CIBE TYPE 2', 'FC', 'BJ', 'POSTE', 'MISE EN CC', 'SUPPORT', 'BOUT PERDU'];
+const isOval = p => !!p && /^(bj\b|boîte de jonction|boite de jonction)/i.test(String(p.type || '').trim());
+const exWord = p => art(p.type) === 'la ' ? 'existante' : 'existant';
+const isBP = p => !!p && /bout\s*perdu/i.test(p.type || '');
+const isSupport = t => /^(support|poteau)/i.test(String(t || '').trim());
+const typeShown = p => (p.type || '') + (p.ejas && isSupport(p.type) ? ' + EJAS' : '') + (p.exist ? ' ' + exWord(p) : '');
+const CABLES = ['BT 3*95 AL', 'BT 3*150 AL', 'BT 3*240 AL', 'HTA 3*240 AL', 'Brt 2*35 AL', 'Brt 2*35 Cu', 'Brt 4*35 AL', 'Brt 4*35 Cu', 'T70', 'T150'];
 
 let S = null, editId = null, db = null, syncing = false;
 
@@ -55,26 +60,28 @@ function sitText(p) {
 }
 function art(type) {
   if (!type) return '';
-  if (/^(rembt|bj\b|fc\b|fausse|boîte|boite|remontée|jonction|niche|borne|grille|armoire)/i.test(type)) return 'la ';
-  if (/^(ecp|c4\b|cibe|coffret|poste|support|pied|câble|cable)/i.test(type)) return 'le ';
+  if (/^(rembt|mise|bj\b|fc\b|fausse|boîte|boite|remontée|jonction|niche|borne|grille|armoire)/i.test(type)) return 'la ';
+  if (/^(bout|ecp|c4\b|cibe|coffret|poste|support|pied|câble|cable)/i.test(type)) return 'le ';
   return '';
 }
-function pointName(p) { return p ? `${p.type ? art(p.type) + p.type + ' ' : ''}« ${p.rep || '?'} »` : '« ? »'; }
+function pointName(p) { if (isBP(p)) return `un bout perdu « ${p.rep || '?'} »`; return p ? `${p.type ? art(p.type) + p.type + ' ' : (p.exist ? 'l’ouvrage ' : '')}${p.exist ? exWord(p) + ' ' : ''}« ${p.rep || '?'} »` : '« ? »'; }
 function pt(id, D = S) { return D.points.find(p => p.id === id); }
 function consistanceAuto(D = S) {
   const lines = [];
   D.troncons.forEach(t => {
-    const a = pt(t.de, D), b = pt(t.vers, D); if (!a || !b) return;
+    const a = pt(t.de, D), b = pt(t.vers, D); if (!a || !b || t.exist) return;
     let s = (t.mode === 'Déroulage' ? 'Déroulage entre ' : "Réalisation d'une tranchée entre ") + pointName(a) + ' et ' + pointName(b);
     if (t.cable) s += ' + pose d’un câble ' + t.cable;
     const r = [];
     [a, b].forEach(p => {
-      if (p.sit.includes('Raccordé')) r.push(`raccordé en « ${p.rep} »`);
+      if (isBP(p)) { const o = ['Étiqueté', 'Épanoui', 'Capoté'].filter(x => p.sit.includes(x)).map(x => x.toLowerCase()); r.push(`laissé en bout perdu en « ${p.rep || '?'} »` + (o.length ? ', ' + (o.length > 1 ? o.slice(0, -1).join(', ') + ' et ' + o[o.length - 1] : o[0]) : '')); }
+      else if (p.sit.includes('Raccordé')) r.push(`raccordé en « ${p.rep} »`);
       else if (p.sit.includes('En attente')) r.push(`en attente en « ${p.rep} »`);
     });
     if (r.length) s += ' (' + r.join(' et ') + ')';
     lines.push('- ' + s);
   });
+  D.points.filter(p => p.ejas && isSupport(p.type)).forEach(p => lines.push(`- Pose d’une remontée aéro-souterraine (EJAS) sur ${pointName(p)}`));
   D.points.filter(p => p.pose).forEach(p => lines.push(`- Pose d’${art(p.type) === 'la ' ? 'une' : 'un'} ${p.type || 'ouvrage'} « ${p.rep || '?'} »`));
   return lines.join('\n');
 }
@@ -100,6 +107,9 @@ function layout(D = S) {
   return { pos, cols, rows };
 }
 
+// Câbles HTA en rouge, BT (et branchements) en bleu
+const cableColor = c => /^\s*hta/i.test(c || '') ? [0.85, 0.1, 0.1] : [0.18, 0.46, 0.71];
+
 // Primitives dans un repère « y vers le bas » : {boxes, lines, texts}, largeur W.
 function schemaPrims(W, D = S, rowH0 = 80) {
   const L = layout(D), P = { boxes: [], lines: [], texts: [] };
@@ -107,10 +117,24 @@ function schemaPrims(W, D = S, rowH0 = 80) {
   const colW = W / L.cols, bw = Math.min(96, colW * 0.7), bh = 32, rowH = rowH0, top = 30;
   const cx = c => colW * c + colW / 2, cy = r => top + r * rowH + bh / 2;
   const fs = colW < 90 ? 6.5 : 8;
+  // chaque dérivation a sa propre ligne verticale : la plus basse part le plus à gauche, sans se croiser
+  // dès qu'il y a du réseau existant : existant en trait continu, ce qui est construit en pointillés
+  const mixte = D.points.some(p => p.exist) || D.troncons.some(t => t.exist);
+  const trunkX = {}, vert = {};
+  D.troncons.forEach(t => {
+    const a = L.pos[t.de], b = L.pos[t.vers]; if (!a || !b || t.de === t.vers) return;
+    if (!(a.row === b.row || b.col <= a.col)) (vert[t.de] = vert[t.de] || []).push({ t, row: b.row });
+  });
+  Object.values(vert).forEach(list => {
+    list.sort((p, q) => p.row - q.row);
+    const n = list.length, gap = n > 1 ? Math.min(14, (bw - 12) / (n - 1)) : 0;
+    list.forEach((v, i) => { trunkX[v.t.id] = ((n - 1) / 2 - i) * gap; });
+  });
   D.troncons.forEach(t => {
     const a = L.pos[t.de], b = L.pos[t.vers]; if (!a || !b || t.de === t.vers) return;
     let segX1, segX2, segY;
-    const pb = D.points.find(p => p.id === t.vers), attente = !!(pb && pb.sit.includes('En attente')) && b.col > a.col;
+    const n0 = P.lines.length, col = cableColor(t.cable);
+    const pb = D.points.find(p => p.id === t.vers), bp = isBP(pb) && b.col > a.col, attente = !bp && !!(pb && pb.sit.includes('En attente')) && b.col > a.col;
     const pa = D.points.find(p => p.id === t.de), attenteA = !!(pa && pa.sit.includes('En attente')) && b.col > a.col;
     // départ d'un point en attente : le câble s'arrête avant la boîte de départ et s'ouvre en 3 branches vers elle
     const forkH = (x1, y1) => { const xs = x1 + 16; [-7, 0, 7].forEach(d => P.lines.push({ x1: xs, y1, x2: x1 + 3, y2: y1 + d })); return xs; };
@@ -121,30 +145,43 @@ function schemaPrims(W, D = S, rowH0 = 80) {
       return xe;
     };
     if (a.row === b.row || b.col <= a.col) {
-      const x1 = cx(a.col) + (b.col > a.col ? bw / 2 : 0), y1 = cy(a.row), x2 = cx(b.col) - (b.col > a.col ? bw / 2 : 0), y2 = cy(b.row);
+      const x1 = cx(a.col) + (b.col > a.col ? bw / 2 : 0), y1 = cy(a.row), x2 = cx(b.col) - (b.col > a.col ? bw / 2 : 0) + (bp ? 14 : 0), y2 = cy(b.row);
       const xe = attente ? fork(x2, y2) : x2, xs = attenteA ? forkH(x1, y1) : x1;
       P.lines.push({ x1: xs, y1, x2: xe, y2 }); segX1 = x1; segX2 = x2; segY = Math.max(y1, y2);
     } else {
-      const x0 = cx(a.col), y1 = cy(a.row) + bh / 2, y2 = cy(b.row), x2 = cx(b.col) - bw / 2;
+      const dxT = trunkX[t.id] || 0, x0 = cx(a.col) + dxT, y1 = cy(a.row) + (isOval(pa) ? bh / 2 * Math.sqrt(Math.max(0, 1 - Math.pow(dxT / (bw / 2), 2))) : bh / 2), y2 = cy(b.row), x2 = cx(b.col) - bw / 2 + (bp ? 14 : 0);
       const xe = attente ? fork(x2, y2) : x2, ys = attenteA ? forkV(x0, y1) : y1;
       P.lines.push({ x1: x0, y1: ys, x2: x0, y2 }); P.lines.push({ x1: x0, y1: y2, x2: xe, y2 });
       segX1 = x0; segX2 = x2; segY = y2;
     }
+    if (bp) { const ex = cx(b.col) - bw / 2 + 14, ey = cy(b.row); P.lines.push({ x1: ex, y1: ey - 7, x2: ex, y2: ey + 7, w: 3 }); }   // bout perdu : câble coupé, extrémité barrée
+    for (let i = n0; i < P.lines.length; i++) { const l = P.lines[i]; l.color = col; if (mixte && !t.exist && Math.hypot(l.x2 - l.x1, l.y2 - l.y1) > 20) l.dash = [5, 3]; }
     if (t.cable) {
-      const w = Math.max(40, Math.abs(segX2 - segX1) - 6), lines = wrap('Câble ' + t.cable, w, fs).slice(0, 2);
-      lines.forEach((ln, i) => P.texts.push({ x: (segX1 + segX2) / 2, y: segY + 12 + i * (fs + 2), size: fs, text: ln, anchor: 'middle', color: [0.18, 0.46, 0.71] }));
+      const w = Math.max(40, Math.abs(segX2 - segX1) - 6), lines = wrap((t.exist ? 'Existant ' : 'Câble ') + t.cable, w, fs).slice(0, 2);
+      const above = !!(pa && pa.terre) && a.row === b.row, ly0 = above ? segY - 5 - (lines.length - 1) * (fs + 2) : segY + 12;
+      lines.forEach((ln, i) => P.texts.push({ x: (segX1 + segX2) / 2, y: ly0 + i * (fs + 2), size: fs, text: ln, anchor: 'middle', color: col }));
     }
   });
   D.points.forEach(p => {
     const q = L.pos[p.id], x = cx(q.col), y = cy(q.row);
-    P.boxes.push({ x: x - bw / 2, y: y - bh / 2, w: bw, h: bh });
+    if (isBP(p)) {   // pas de coffret : repère et mention à côté de l'extrémité du câble
+      const ex = x - bw / 2 + 14;
+      P.texts.push({ x: ex + 7, y: y + 3.5, size: Math.min(10, fs + 2), text: p.rep || '?', anchor: 'start', bold: true });
+      P.texts.push({ x: ex + 7, y: y + 13, size: fs - 1, text: 'Bout perdu', anchor: 'start', color: [0.35, 0.35, 0.35] });
+      const labB = wrap(sitText(p), colW - 6, fs).slice(0, 2);
+      labB.forEach((ln, i) => P.texts.push({ x: ex + 20, y: y - 11 - (labB.length - 1 - i) * (fs + 1.5), size: fs, text: ln, anchor: 'middle' }));
+      return;
+    }
+    P.boxes.push({ x: x - bw / 2, y: y - bh / 2, w: bw, h: bh, oval: isOval(p), dash: mixte && !p.exist });
     P.texts.push({ x, y: y + (p.type ? -1 : 3.5), size: Math.min(10, fs + 2), text: p.rep || '?', anchor: 'middle', bold: true });
+    if (!p.type && p.exist) P.texts.push({ x, y: y + 10, size: fs - 1.5, text: 'existant', anchor: 'middle', color: [0.35, 0.35, 0.35] });
     if (p.type) {   // type écrit dans la boîte, réduit si besoin pour tenir
-      let ts = fs - 1.5; while (ts > 4.5 && pdfTextWidth(p.type, ts) > bw - 6) ts -= 0.5;
-      P.texts.push({ x, y: y + 10, size: ts, text: p.type, anchor: 'middle', color: [0.35, 0.35, 0.35] });
+      const tt = typeShown(p);
+      let ts = fs - 1.5; while (ts > 4.5 && pdfTextWidth(tt, ts) > bw - 6) ts -= 0.5;
+      P.texts.push({ x, y: y + 10, size: ts, text: tt, anchor: 'middle', color: [0.35, 0.35, 0.35] });
     }
     if (p.terre) {   // symbole de mise à la terre accroché au coin bas droit : pied en diagonale, 4 traits de longueur décroissante
-      const G = [0, 0, 0], k = 0.068, ox = x + bw / 2, oy = y + bh / 2;
+      const G = [0, 0, 0], k = 0.068, ov = isOval(p) ? Math.SQRT1_2 : 1, ox = x + bw / 2 * ov, oy = y + bh / 2 * ov;
       const seg = (a, b, c, d) => P.lines.push({ x1: ox + a * k, y1: oy + b * k, x2: ox + c * k, y2: oy + d * k, color: G, w: 1.5 });
       seg(0, 0, 70, 100);                                      // pied, depuis le coin
       seg(-50, 200, 205, 15); seg(5, 230, 215, 70);            // traits longs
@@ -162,7 +199,7 @@ function renderSchema() {
   const rgb = c => c ? `rgb(${c.map(v => Math.round(v * 255)).join(',')})` : '#000';
   $('schema').innerHTML = `<svg viewBox="0 0 ${W} ${P.h}" role="img" aria-label="Schéma du réseau">` +
     P.lines.map(l => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="${l.color ? rgb(l.color) : '#2e75b6'}" stroke-width="${l.w || 1.6}" stroke-linecap="round"/>`).join('') +
-    P.boxes.map(b => `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff" stroke="#000" stroke-width="1"/>`).join('') +
+    P.boxes.map(b => { const d = b.dash ? ' stroke-dasharray="4 3"' : ''; return b.oval ? `<ellipse cx="${b.x + b.w / 2}" cy="${b.y + b.h / 2}" rx="${b.w / 2}" ry="${b.h / 2}" fill="#fff" stroke="#000" stroke-width="1"${d}/>` : `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff" stroke="#000" stroke-width="1"${d}/>`; }).join('') +
     P.texts.map(t => `<text x="${t.x}" y="${t.y}" font-size="${t.size}" text-anchor="${t.anchor || 'start'}" fill="${rgb(t.color)}"${t.bold ? ' font-weight="bold"' : ''}>${esc(t.text)}</text>`).join('') + '</svg>';
 }
 
@@ -177,11 +214,14 @@ function renderPoints() {
       <div><label>Type d'ouvrage<input data-pf="type" value="${esc(p.type)}" placeholder="Ex : REMBT 300 (modifiable)"></label></div></div>
       <div class="chips" style="margin-top:6px">${TYPES.map(t => `<button type="button" class="chip mini" data-act="type" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <label style="display:flex;align-items:center;margin-top:10px"><input type="checkbox" data-pf="pose"${p.pose ? ' checked' : ''}>Ouvrage posé dans ce chantier (ajoute « Pose d’un … » à la consistance)</label>
+      <label class="ejas" style="display:flex;align-items:center;margin-top:8px"${isSupport(p.type) ? '' : ' hidden'}><input type="checkbox" data-pf="ejas"${p.ejas ? ' checked' : ''}>EJAS – remontée aéro-souterraine sur ce support</label>
+      <label style="display:flex;align-items:center;margin-top:8px"><input type="checkbox" data-pf="exist"${p.exist ? ' checked' : ''}>Ouvrage existant (déjà en place : trait continu, ce qui est construit passe en pointillés)</label>
       <label style="display:flex;align-items:center;margin-top:8px"><input type="checkbox" data-pf="terre"${p.terre ? ' checked' : ''}>Mise à la terre (symbole sur le schéma, repère ajouté au tableau des terres)</label>
       <span class="lab">Situation du câble à ce point</span>
       <div class="chips">${SITUATIONS.map(s => `<button type="button" class="chip" data-act="sit" data-v="${esc(s)}" aria-pressed="${p.sit.includes(s)}">${esc(s)}</button>`).join('')}</div>
       <label>Texte affiché sur le schéma (modifiable)<input data-pf="label" value="${esc(sitText(p))}"></label>
       <button type="button" class="btn small" data-act="branch">+ Câble depuis ${esc(p.rep || 'ce point')} vers un nouveau point</button>
+      <button type="button" class="btn small" data-act="bp">+ Bout perdu depuis ${esc(p.rep || 'ce point')}</button>
     </div>`).join('');
 }
 
@@ -191,6 +231,7 @@ function renderTroncons() {
       <div class="head"><h3>Câble ${esc((pt(t.de) || {}).rep || '?')} → ${esc((pt(t.vers) || {}).rep || '?')}</h3><button type="button" class="btn small danger" data-act="delTr">Supprimer</button></div>
       <div class="two"><div><label>Depuis<select data-tf="de">${optPoints(t.de)}</select></label></div>
       <div><label>Vers<select data-tf="vers">${optPoints(t.vers)}</select></label></div></div>
+      <label style="display:flex;align-items:center;margin-top:8px"><input type="checkbox" data-tf="exist"${t.exist ? ' checked' : ''}>Câble existant (déjà en place : trait continu, pas compté dans les travaux ni la continuité)</label>
       <label>Câble<input data-tf="cable" value="${esc(t.cable)}" placeholder="Ex : BT 3*95 AL (modifiable)"></label>
       <div class="chips" style="margin-top:6px">${CABLES.map(c => `<button type="button" class="chip mini" data-act="cable" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       <span class="lab">Réalisation</span>
@@ -223,7 +264,15 @@ function changed(full) {
   renderSchema(); refreshConsistance(); saveDraft();
 }
 
+const RESTANTS = ['BJ à raccorder', 'Raccordement au poste', 'C4 à raccorder'];
 function bind() {
+  $('restChips').innerHTML = RESTANTS.map(t => `<button type="button" class="chip mini" data-v="${esc(t)}">+ ${esc(t)}</button>`).join('');
+  $('restChips').addEventListener('click', e => {
+    const b = e.target.closest('[data-v]'); if (!b) return;
+    const cur = (S.restants || '').replace(/\s+$/, '');
+    S.restants = cur ? cur + '\n' + b.dataset.v : b.dataset.v;
+    $('restants').value = S.restants; saveDraft(); $('restants').focus();
+  });
   document.querySelectorAll('[data-f]').forEach(el => el.addEventListener('input', () => { S[el.dataset.f] = el.value; saveDraft(); }));
   $('addPoint').onclick = () => { S.points.push(blankPoint()); changed(true); const b = $('points').lastElementChild; if (b) b.querySelector('[data-pf="rep"]').focus(); };
   $('addTr').onclick = () => {
@@ -234,14 +283,15 @@ function bind() {
   };
   $('points').addEventListener('input', e => {
     const box = e.target.closest('[data-pi]'); if (!box) return;
-    const p = S.points[Number(box.dataset.pi)], f = e.target.dataset.pf; if (!f || f === 'pose' || f === 'terre') return;
+    const p = S.points[Number(box.dataset.pi)], f = e.target.dataset.pf; if (!f || f === 'pose' || f === 'terre' || f === 'ejas' || f === 'exist') return;
     if (f === 'label') { p.label = e.target.value; p.labelManual = true; }
     else p[f] = e.target.value;
+    if (f === 'type') box.querySelector('.ejas').hidden = !isSupport(p.type);
     if (f === 'rep') { box.querySelector('h3').textContent = 'Point ' + (p.rep || ''); renderTroncons(); }
     changed(false);
   });
   $('points').addEventListener('change', e => {
-    const f = e.target.dataset.pf; if (f !== 'pose' && f !== 'terre') return;
+    const f = e.target.dataset.pf; if (f !== 'pose' && f !== 'terre' && f !== 'ejas' && f !== 'exist') return;
     const p = S.points[Number(e.target.closest('[data-pi]').dataset.pi)]; p[f] = e.target.checked;
     if (f === 'terre' && p.terre && p.rep && !S.terres.some(t => t.rep === p.rep)) {   // repère ajouté au tableau des terres
       const vide = S.terres.find(t => !t.rep && !t.dec && !t.con);
@@ -262,6 +312,11 @@ function bind() {
       const prev = S.troncons.filter(t => t.de === p.id || t.vers === p.id).pop();
       S.troncons.push({ id: uid(), de: p.id, vers: np.id, cable: prev ? prev.cable : '', mode: 'Tranchée', obs: '' });
       changed(true); $('points').lastElementChild.querySelector('[data-pf="rep"]').focus();
+    } else if (b.dataset.act === 'bp') {   // câble tiré depuis ce point et laissé sans raccordement
+      const np = blankPoint(); np.type = 'BOUT PERDU'; np.sit = ['Étiqueté', 'Capoté']; S.points.push(np);
+      const prev = S.troncons.filter(t => t.de === p.id || t.vers === p.id).pop();
+      S.troncons.push({ id: uid(), de: p.id, vers: np.id, cable: prev ? prev.cable : '', mode: 'Tranchée', obs: '' });
+      changed(true); $('points').lastElementChild.querySelector('[data-pf="rep"]').focus();
     } else if (b.dataset.act === 'delPoint') {
       const n = S.troncons.filter(t => t.de === p.id || t.vers === p.id).length;
       if (n && !confirm(`Supprimer le point ${p.rep || ''} et ${n} câble(s) qui y sont reliés ?`)) return;
@@ -270,11 +325,13 @@ function bind() {
   });
   $('troncons').addEventListener('input', e => {
     const box = e.target.closest('[data-ti]'); if (!box) return;
-    const f = e.target.dataset.tf; if (!f || f === 'de' || f === 'vers') return;
+    const f = e.target.dataset.tf; if (!f || f === 'de' || f === 'vers' || f === 'exist') return;
     S.troncons[Number(box.dataset.ti)][f] = e.target.value; changed(false);
   });
   $('troncons').addEventListener('change', e => {
-    const f = e.target.dataset.tf; if (f !== 'de' && f !== 'vers') return;
+    const f = e.target.dataset.tf;
+    if (f === 'exist') { S.troncons[Number(e.target.closest('[data-ti]').dataset.ti)].exist = e.target.checked; changed(false); return; }
+    if (f !== 'de' && f !== 'vers') return;
     S.troncons[Number(e.target.closest('[data-ti]').dataset.ti)][f] = e.target.value; changed(true);
   });
   $('troncons').addEventListener('click', e => {
@@ -375,7 +432,7 @@ function Page(w, h) {
     },
     para(x, y, width, size, text, o = {}) { const ls = wrap(text, width, size); ls.forEach((ln, i) => this.text(x, y + i * (size + 3), size, ln, o)); return ls.length * (size + 3); },
     box(x, y, w2, h2, o = {}) { if (o.fill) pg.rects.push({ x, y: Y(y + h2), w: w2, h: h2, color: o.fill }); pg.strokes.push({ x, y: Y(y + h2), w: w2, h: h2, width: o.width || 0.8, color: o.color }); },
-    line(x1, y1, x2, y2, o = {}) { pg.lines.push({ x1, y1: Y(y1), x2, y2: Y(y2), width: o.width || 0.8, color: o.color }); },
+    line(x1, y1, x2, y2, o = {}) { pg.lines.push({ x1, y1: Y(y1), x2, y2: Y(y2), width: o.width || 0.8, color: o.color, dash: o.dash }); },
     img(im, x, y, maxW, maxH) { const r = Math.min(maxW / im.w, maxH / im.h), dw = im.w * r, dh = im.h * r; pg.imgs.push({ ...im, x, y: Y(y + dh), dw, dh }); return [dw, dh]; },
     ohm(x, y, size, value, o = {}) {      // valeur suivie de Ω (police Symbol), centrée sur x
       const v = String(value || '').replace(/\s*(Ω|ohms?)\s*$/i, '').trim();
@@ -425,8 +482,16 @@ function drawSchema(P, y0, W, L, I, rowH) {
   P.text(L + W / 2, y0 + 18, 7, '(spécifiant notamment la situation des câbles au regard des différentes possibilités listées dans le document joint)', { bold: true, anchor: 'middle' });
   const top = y0 + 28;
   if (!pr.h) { P.text(L + W / 2, top + 20, 9, 'Aucun schéma saisi', { anchor: 'middle', color: [0.7, 0, 0] }); return top + 40; }
-  pr.lines.forEach(l => P.line(L + l.x1, top + l.y1, L + l.x2, top + l.y2, { width: l.w ? l.w * 0.8 : 1.3, color: l.color || [0.18, 0.46, 0.71] }));
-  pr.boxes.forEach(b => { P.pg.rects.push({ x: L + b.x, y: P.h - (top + b.y + b.h), w: b.w, h: b.h, color: [1, 1, 1] }); P.box(L + b.x, top + b.y, b.w, b.h); });
+  pr.lines.forEach(l => P.line(L + l.x1, top + l.y1, L + l.x2, top + l.y2, { width: l.w ? l.w * 0.8 : 1.3, color: l.color || [0.18, 0.46, 0.71], dash: l.dash }));
+  pr.boxes.forEach(b => {
+    if (b.oval) {   // boîte de jonction : ovale tracé en petits segments
+      const cx0 = L + b.x + b.w / 2, cy0 = top + b.y + b.h / 2, n = 48;
+      for (let i = 0; i < n; i++) { if (b.dash && i % 2) continue; const a1 = 2 * Math.PI * i / n, a2 = 2 * Math.PI * (i + 1) / n; P.line(cx0 + b.w / 2 * Math.cos(a1), cy0 + b.h / 2 * Math.sin(a1), cx0 + b.w / 2 * Math.cos(a2), cy0 + b.h / 2 * Math.sin(a2), { width: 0.8, color: [0, 0, 0] }); }
+      return;
+    }
+    P.pg.rects.push({ x: L + b.x, y: P.h - (top + b.y + b.h), w: b.w, h: b.h, color: [1, 1, 1] });
+    if (b.dash) { const x1 = L + b.x, y1 = top + b.y, x2 = x1 + b.w, y2 = y1 + b.h, o = { width: 0.8, color: [0, 0, 0], dash: [4, 3] }; P.line(x1, y1, x2, y1, o); P.line(x2, y1, x2, y2, o); P.line(x2, y2, x1, y2, o); P.line(x1, y2, x1, y1, o); }
+    else P.box(L + b.x, top + b.y, b.w, b.h); });
   pr.texts.forEach(t => P.text(L + t.x, top + t.y, t.size, t.text, { anchor: t.anchor, bold: t.bold, color: t.color }));
   return top + pr.h + 10;
 }
@@ -469,7 +534,7 @@ async function pdfAC(I, A) {
   P.box(cx[0], y, cx[3] - cx[0], 16, { fill: [0.93, 0.93, 0.93], color: pink });
   [['Tronçon', 0], ['Type de cable', 1], ['Observations', 2]].forEach(([t, i]) => P.text((cx[i] + cx[i + 1]) / 2, y + 11.5, 8, t, { bold: true, anchor: 'middle', underline: true }));
   y += 16;
-  const rows = I.troncons.map(t => [`${(pt(t.de, I) || {}).rep || '?'} - ${(pt(t.vers, I) || {}).rep || '?'}`, t.cable, t.obs]);
+  const rows = I.troncons.filter(t => !t.exist).map(t => [`${(pt(t.de, I) || {}).rep || '?'} - ${(pt(t.vers, I) || {}).rep || '?'}`, t.cable, t.obs]);
   while (rows.length < 10) rows.push(['', '', '']);
   rows.forEach(r => {
     [0, 1, 2].forEach(i => P.box(cx[i], y, cx[i + 1] - cx[i], rh, { color: pink }));
@@ -532,7 +597,7 @@ function pageToSvg(pg) {
   (pg.rects || []).forEach(r => { o += `<rect x="${r.x}" y="${h - r.y - r.h}" width="${r.w}" height="${r.h}" fill="${c(r.color || [0.9, 0.9, 0.9])}"/>`; });
   (pg.imgs || []).forEach(im => { if (im.src) o += `<image href="${esc(im.src)}" x="${im.x}" y="${h - im.y - im.dh}" width="${im.dw}" height="${im.dh}" preserveAspectRatio="none"/>`; });
   (pg.strokes || []).forEach(r => { o += `<rect x="${r.x}" y="${h - r.y - r.h}" width="${r.w}" height="${r.h}" fill="none" stroke="${c(r.color)}" stroke-width="${r.width || 0.8}"/>`; });
-  (pg.lines || []).forEach(l => { o += `<line x1="${l.x1}" y1="${h - l.y1}" x2="${l.x2}" y2="${h - l.y2}" stroke="${c(l.color)}" stroke-width="${l.width || 0.8}"/>`; });
+  (pg.lines || []).forEach(l => { o += `<line x1="${l.x1}" y1="${h - l.y1}" x2="${l.x2}" y2="${h - l.y2}" stroke="${c(l.color)}" stroke-width="${l.width || 0.8}"${l.dash ? ` stroke-dasharray="${l.dash.join(' ')}"` : ''}/>`; });
   pg.texts.forEach(t => {
     const txt = t.font === 'sym' ? String(t.text).replace(/W/g, 'Ω') : t.text;
     o += `<text x="${t.x}" y="${h - t.y}" font-size="${t.size}" fill="${c(t.color)}"${t.bold ? ' font-weight="bold"' : ''} xml:space="preserve">${esc(txt)}</text>`;

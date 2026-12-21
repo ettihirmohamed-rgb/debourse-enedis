@@ -58,3 +58,8 @@ Pour en profiter, recolle-le dans ton script Google et redéploie-le
 - `otst.html` + `otst.js` : OTST ENSIO SUD (types de travaux, IPS/ITST, ATST, terrassement, risques, intervenants mémorisés).
 - `common.js` et `forms.css` : fichiers communs à ces deux formulaires.
 Les deux produisent un PDF (aperçu avant enregistrement), fonctionnent hors ligne et utilisent la même adresse d'envoi que les autres documents.
+
+## Déboursé : import d'un chiffrage client (21/12)
+- Bouton « Importer un chiffrage » : lit les relevés contradictoires Excel du client (.xls/.xlsx, premier onglet), reconnaît la série et chaque code article, et préremplit le Prévu.
+- `xlsx.full.min.js` : lecteur de fichiers Excel utilisé par cet import (à déposer avec le reste du site).
+- Lots 3 et 4 : prix hors série et déroulage 4 / 7 points, à choisir dans Réglages du chantier.
