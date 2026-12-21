@@ -198,7 +198,7 @@ function renderSchema() {
   if (!P.h) { $('schema').innerHTML = '<div class="hint" style="padding:10px">Ajoute au moins un point pour voir le schéma.</div>'; return; }
   const rgb = c => c ? `rgb(${c.map(v => Math.round(v * 255)).join(',')})` : '#000';
   $('schema').innerHTML = `<svg viewBox="0 0 ${W} ${P.h}" role="img" aria-label="Schéma du réseau">` +
-    P.lines.map(l => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="${l.color ? rgb(l.color) : '#2e75b6'}" stroke-width="${l.w || 1.6}" stroke-linecap="round"/>`).join('') +
+    P.lines.map(l => `<line x1="${l.x1}" y1="${l.y1}" x2="${l.x2}" y2="${l.y2}" stroke="${l.color ? rgb(l.color) : '#2e75b6'}" stroke-width="${l.w || 1.6}"${l.dash ? ` stroke-dasharray="${l.dash.join(' ')}"` : ' stroke-linecap="round"'}/>`).join('') +
     P.boxes.map(b => { const d = b.dash ? ' stroke-dasharray="4 3"' : ''; return b.oval ? `<ellipse cx="${b.x + b.w / 2}" cy="${b.y + b.h / 2}" rx="${b.w / 2}" ry="${b.h / 2}" fill="#fff" stroke="#000" stroke-width="1"${d}/>` : `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#fff" stroke="#000" stroke-width="1"${d}/>`; }).join('') +
     P.texts.map(t => `<text x="${t.x}" y="${t.y}" font-size="${t.size}" text-anchor="${t.anchor || 'start'}" fill="${rgb(t.color)}"${t.bold ? ' font-weight="bold"' : ''}>${esc(t.text)}</text>`).join('') + '</svg>';
 }
